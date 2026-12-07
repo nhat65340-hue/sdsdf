@@ -1,0 +1,2205 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thuyết trình CDIO — Hệ Thống Tưới Nước Tự Động (Vật lí Cơ–Nhiệt)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --blue: #0284c7;
+      --blue-soft: #e0f2fe;
+      --green: #059669;
+      --green-soft: #d1fae5;
+      --amber: #d97706;
+      --amber-soft: #fef3c7;
+      --red: #dc2626;
+      --red-soft: #fee2e2;
+      --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      --font-mono: "Cascadia Code", Consolas, "Courier New", monospace;
+    }
+
+    html.dark {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --blue: #38bdf8;
+      --blue-soft: rgba(56, 189, 248, 0.16);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.16);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.16);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #020617;
+      font-family: var(--font-sans);
+      user-select: none;
+    }
+
+    /* 1920x1080 Fixed Presentation Stage */
+    #stage {
+      position: absolute;
+      width: 1920px;
+      height: 1080px;
+      left: 50%;
+      top: 50%;
+      transform-origin: center center;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65);
+      perspective: 1800px;
+      font-size: 28px;
+      line-height: 1.42;
+    }
+
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    /* Progress bar */
+    #progressTrack {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 8px;
+      background: var(--surface-alt);
+      z-index: 60;
+    }
+    #progressFill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--blue), var(--green));
+      transition: width 0.4s ease;
+    }
+
+    /* Slide Base & Transitions */
+    section.slide {
+      position: absolute;
+      inset: 0;
+      padding: 58px 76px 76px;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      backface-visibility: hidden;
+    }
+    section.slide.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: none;
+      z-index: 10;
+    }
+    section.slide.past[data-transition="slide"] { transform: translateX(-140px); }
+    section.slide.future[data-transition="slide"] { transform: translateX(140px); }
+    section.slide.past[data-transition="zoom"] { transform: scale(1.08); }
+    section.slide.future[data-transition="zoom"] { transform: scale(0.86); }
+    section.slide.past[data-transition="flip"] { transform: rotateY(-18deg) translateX(-80px); }
+    section.slide.future[data-transition="flip"] { transform: rotateY(18deg) translateX(80px); }
+    section.slide.past[data-transition="fade"],
+    section.slide.future[data-transition="fade"] { transform: translateY(16px); }
+
+    section.slide[data-hidden="true"] { display: none; background: var(--bg); z-index: 30; }
+    section.slide[data-hidden="true"].active { display: flex; }
+
+    /* Typography (>=24px everywhere inside stage except pagenum/hint 20px) */
+    .slide-kicker {
+      font-size: 24px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--blue);
+      margin-bottom: 8px;
+    }
+    .slide h1 {
+      margin: 0 0 18px;
+      font-size: 64px;
+      line-height: 1.15;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .slide h2 {
+      margin: 0 0 22px;
+      font-size: 56px;
+      line-height: 1.18;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+    }
+    .slide h3 {
+      margin: 0 0 12px;
+      font-size: 34px;
+      font-weight: 700;
+    }
+    .slide p, .slide li { font-size: 28px; margin: 0 0 12px; }
+    .slide ul { margin: 0; padding-left: 34px; }
+    .sub-text { font-size: 26px; color: var(--muted); }
+    .formula-lg {
+      font-family: var(--font-mono);
+      font-size: 40px;
+      font-weight: 800;
+      color: var(--blue);
+      background: var(--blue-soft);
+      border-left: 8px solid var(--blue);
+      padding: 16px 24px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+    }
+    .formula-md {
+      font-family: var(--font-mono);
+      font-size: 30px;
+      font-weight: 700;
+      background: var(--surface-alt);
+      border: 2px solid var(--border);
+      padding: 12px 18px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+
+    /* Layout helpers */
+    .body-grow { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .cols-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; flex: 1; min-height: 0; align-items: stretch; }
+    .cols-60-40 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 36px; flex: 1; min-height: 0; align-items: stretch; }
+    .cols-40-60 { display: grid; grid-template-columns: 1fr 1.35fr; gap: 36px; flex: 1; min-height: 0; align-items: stretch; }
+    .cols-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; flex: 1; min-height: 0; }
+    .grid-2x2 { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 22px; flex: 1; min-height: 0; }
+
+    .card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      padding: 24px 28px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
+    .card-blue { border-color: var(--blue); background: var(--blue-soft); }
+    .card-green { border-color: var(--green); background: var(--green-soft); }
+    .card-amber { border-color: var(--amber); background: var(--amber-soft); }
+    .card-red { border-color: var(--red); background: var(--red-soft); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 18px;
+      border-radius: 999px;
+      font-size: 24px;
+      font-weight: 700;
+      border: 2px solid var(--border);
+      background: var(--surface-alt);
+    }
+    .pill-blue { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); }
+    .pill-green { background: var(--green-soft); border-color: var(--green); color: var(--green); }
+    .pill-amber { background: var(--amber-soft); border-color: var(--amber); color: var(--amber); }
+    .pill-red { background: var(--red-soft); border-color: var(--red); color: var(--red); }
+
+    /* Tables */
+    table.stbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 26px;
+      background: var(--surface);
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+    }
+    table.stbl th, table.stbl td {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    table.stbl th {
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-weight: 800;
+      font-size: 24px;
+    }
+
+    /* Progress bar inside member table */
+    .pct-bar-bg {
+      width: 120px;
+      height: 16px;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 10px;
+      border: 1px solid var(--border);
+    }
+    .pct-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--green);
+      transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Fragments */
+    .fragment {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    .fragment.visible {
+      opacity: 1;
+      transform: none;
+    }
+
+    /* Photo / Video Slots */
+    figure.photo {
+      margin: 0;
+      position: relative;
+      border: 3px dashed var(--border);
+      border-radius: 18px;
+      background: var(--surface-alt);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: pointer;
+      min-height: 220px;
+      height: 100%;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    figure.photo:hover, figure.photo.dragover {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+    }
+    figure.photo.has-media {
+      border-style: solid;
+      border-color: var(--border);
+      background: #0f172a;
+    }
+    .photo-placeholder {
+      text-align: center;
+      padding: 20px 24px;
+      pointer-events: none;
+    }
+    .photo-placeholder .ph-icon { font-size: 56px; margin-bottom: 10px; }
+    .photo-placeholder .ph-label { font-size: 26px; font-weight: 700; color: var(--text); }
+    .photo-placeholder .ph-file { font-size: 20px; font-family: var(--font-mono); color: var(--muted); margin-top: 8px; }
+    figure.photo img, figure.photo video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    figure.photo figcaption {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      background: rgba(15, 23, 42, 0.82);
+      color: #f8fafc;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 24px;
+      font-weight: 600;
+      max-width: calc(100% - 28px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .photo-actions {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      gap: 10px;
+      opacity: 0;
+      transition: opacity 0.2s;
+      z-index: 5;
+    }
+    figure.photo.has-media:hover .photo-actions { opacity: 1; }
+    .photo-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      background: rgba(15, 23, 42, 0.85);
+      color: #ffffff;
+      font-size: 22px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .photo-btn:hover { background: var(--blue); }
+    .photo-btn.del:hover { background: var(--red); }
+
+    /* Interactive controls inside slides */
+    .sbtn {
+      padding: 12px 22px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 24px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .sbtn:hover { background: var(--surface-alt); }
+    .sbtn-blue { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .sbtn-green { background: var(--green); border-color: var(--green); color: #fff; }
+    .sbtn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+    input[type="range"].srange {
+      width: 100%;
+      height: 12px;
+      accent-color: var(--blue);
+      cursor: pointer;
+    }
+
+    /* SVG & Canvas animations */
+    @keyframes dropFall {
+      0% { transform: translateY(0); opacity: 0; }
+      20% { opacity: 1; }
+      85% { opacity: 1; }
+      100% { transform: translateY(115px); opacity: 0; }
+    }
+    .anim-drop { animation: dropFall 1.5s linear infinite; }
+    .anim-drop-2 { animation: dropFall 1.5s linear 0.75s infinite; }
+
+    @keyframes flowDash {
+      to { stroke-dashoffset: -48; }
+    }
+    .flow-line { stroke-dasharray: 14 10; animation: flowDash 1.1s linear infinite; }
+    .flow-fast { stroke-dasharray: 14 10; animation: flowDash 0.45s linear infinite; }
+    .flow-slow { stroke-dasharray: 12 12; animation: flowDash 1.8s linear infinite; }
+
+    @keyframes vaporRise {
+      0% { transform: translateY(0); opacity: 0; }
+      25% { opacity: 0.9; }
+      100% { transform: translateY(-130px); opacity: 0; }
+    }
+    .vapor-dot { animation: vaporRise var(--vspeed, 2.2s) ease-out infinite; }
+
+    canvas.slide-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 14px;
+      border: 2px solid var(--border);
+      background: var(--surface);
+    }
+
+    /* Edit mode */
+    body.edit-mode [data-edit] {
+      outline: 3px dashed var(--amber);
+      outline-offset: 4px;
+      border-radius: 6px;
+      cursor: text;
+      user-select: text;
+    }
+    #editBanner {
+      position: absolute;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--amber);
+      color: #ffffff;
+      padding: 8px 22px;
+      border-radius: 999px;
+      font-size: 24px;
+      font-weight: 700;
+      z-index: 80;
+      display: none;
+    }
+    body.edit-mode #editBanner { display: block; }
+
+    /* Bottom HUD: Page number, hint, toolbar */
+    #pageNum {
+      position: absolute;
+      right: 36px;
+      bottom: 20px;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--muted);
+      z-index: 50;
+    }
+    #keyHint {
+      position: absolute;
+      left: 36px;
+      bottom: 20px;
+      font-size: 20px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 16px;
+      border-radius: 999px;
+      z-index: 50;
+      transition: opacity 0.8s ease;
+    }
+    #keyHint.faded { opacity: 0; pointer-events: none; }
+
+    /* Hover top-right floating controls (Photo Manager + Quick Tools) */
+    #cornerTools {
+      position: absolute;
+      top: 16px;
+      right: 24px;
+      display: flex;
+      gap: 10px;
+      z-index: 70;
+      opacity: 0.15;
+      transition: opacity 0.25s;
+    }
+    #cornerTools:hover { opacity: 1; }
+    .cbtn {
+      padding: 8px 16px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .cbtn:hover { border-color: var(--blue); color: var(--blue); }
+
+    /* Speaker Notes Drawer */
+    #notesBox {
+      position: absolute;
+      left: 60px;
+      right: 60px;
+      bottom: 58px;
+      background: rgba(15, 23, 42, 0.94);
+      color: #f8fafc;
+      border: 2px solid var(--blue);
+      border-radius: 16px;
+      padding: 18px 26px;
+      font-size: 24px;
+      line-height: 1.45;
+      z-index: 75;
+      display: none;
+    }
+    #notesBox.open { display: block; }
+    aside.notes { display: none; }
+
+    /* Overview Grid Modal (Key O) */
+    #overviewModal {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.94);
+      z-index: 90;
+      padding: 40px 56px;
+      overflow-y: auto;
+      display: none;
+    }
+    #overviewModal.open { display: block; }
+    #overviewGrid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 22px;
+      margin-top: 24px;
+    }
+    .ov-card {
+      background: var(--surface);
+      color: var(--text);
+      border: 3px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      cursor: pointer;
+      min-height: 150px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .ov-card:hover, .ov-card.current { border-color: var(--blue); background: var(--blue-soft); }
+    .ov-num { font-size: 22px; font-weight: 800; color: var(--blue); }
+    .ov-title { font-size: 24px; font-weight: 700; margin-top: 8px; }
+
+    /* Photo Manager Modal */
+    #photoModal {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.85);
+      z-index: 95;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    #photoModal.open { display: flex; }
+    .modal-panel {
+      width: 1180px;
+      max-height: 880px;
+      overflow-y: auto;
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 20px;
+      padding: 32px 38px;
+      border: 3px solid var(--border);
+    }
+
+    /* Toast */
+    #toast {
+      position: absolute;
+      bottom: 70px;
+      right: 40px;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 12px 24px;
+      border-radius: 12px;
+      font-size: 24px;
+      font-weight: 700;
+      z-index: 99;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div id="progressTrack"><div id="progressFill"></div></div>
+    <div id="editBanner">✏️ CHẾ ĐỘ SỬA CHỮ ĐANG BẬT — Bấm vào dòng viền nét đứt để sửa • Nhấn E để tắt</div>
+
+    <div id="cornerTools">
+      <button class="cbtn" id="btnOpenPhotoMgr">🖼 Quản lý ảnh (<span id="photoCountSpan">0/19</span>)</button>
+      <button class="cbtn" id="btnToggleNotes">📝 Notes (N)</button>
+      <button class="cbtn" id="btnToggleOverview">⊞ Tổng quan (O)</button>
+      <button class="cbtn" id="btnToggleTheme">🌙 Nền (T)</button>
+      <button class="cbtn" id="btnToggleFull">⛶ Full (F)</button>
+      <button class="cbtn" id="btnToggleHelp">❓ (H)</button>
+    </div>
+
+    <!-- ==================== SLIDE 1: TIÊU ĐỀ ==================== -->
+    <section class="slide active" data-transition="zoom" data-title="1. Tiêu đề dự án">
+      <div class="cols-60-40" style="align-items:center;">
+        <div>
+          <div class="slide-kicker">Báo cáo Dự án Làm việc nhóm (CDIO) • Học phần Vật lí Cơ–Nhiệt</div>
+          <h1 style="font-size:74px;margin-bottom:24px;">HỆ THỐNG TƯỚI NƯỚC TỰ ĐỘNG</h1>
+          <p class="sub-text" style="font-size:32px;margin-bottom:32px;">Ứng dụng Cơ học chất lưu &amp; Nhiệt động lực học trong điều khiển tưới thông minh tiết kiệm nước</p>
+          <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+            <div><strong>Nhóm thực hiện:</strong> <span data-edit="s1_group">Nhóm ... — Lớp học phần Vật lí Cơ–Nhiệt (Năm nhất)</span></div>
+            <div><strong>Giảng viên hướng dẫn:</strong> <span data-edit="s1_teacher">Thầy Mr Lu</span></div>
+            <div><strong>Thời gian báo cáo:</strong> <span data-edit="s1_date">Học kỳ năm học 2026</span></div>
+          </div>
+          <div style="display:flex;gap:14px;margin-top:26px;flex-wrap:wrap;">
+            <span class="pill pill-blue">💧 Cơ học chất lưu</span>
+            <span class="pill pill-amber">🌡️ Bay hơi &amp; Nhiệt hóa hơi</span>
+            <span class="pill pill-green">⚡ An toàn 5V DC</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:center;">
+          <svg viewBox="0 0 420 520" width="420" height="520" xmlns="http://www.w3.org/2000/svg">
+            <rect x="195" y="16" width="30" height="88" rx="10" fill="#0284c7"/>
+            <polygon points="186,104 234,104 218,128 202,128" fill="#0369a1"/>
+            <!-- Animated falling drops -->
+            <g class="anim-drop">
+              <path d="M210 138 C222 156 222 172 210 172 C198 172 198 156 210 138 Z" fill="#38bdf8"/>
+            </g>
+            <g class="anim-drop-2">
+              <path d="M210 138 C222 156 222 172 210 172 C198 172 198 156 210 138 Z" fill="#0284c7"/>
+            </g>
+            <!-- Plant stem & leaves -->
+            <path d="M210 355 Q208 290 210 245" stroke="#15803d" stroke-width="10" fill="none" stroke-linecap="round"/>
+            <ellipse cx="165" cy="285" rx="52" ry="22" transform="rotate(-24 165 285)" fill="#16a34a"/>
+            <ellipse cx="256" cy="272" rx="54" ry="22" transform="rotate(22 256 272)" fill="#22c55e"/>
+            <ellipse cx="210" cy="222" rx="34" ry="18" transform="rotate(-8 210 222)" fill="#10b981"/>
+            <!-- Pot -->
+            <polygon points="105,355 315,355 285,485 135,485" fill="#d97706" stroke="#92400e" stroke-width="6"/>
+            <rect x="92" y="335" width="236" height="28" rx="10" fill="#f59e0b" stroke="#92400e" stroke-width="5"/>
+            <text x="210" y="430" text-anchor="middle" font-size="22" font-weight="800" fill="#ffffff">CDIO V1 → V2</text>
+          </svg>
+        </div>
+      </div>
+      <aside class="notes">Xin chào thầy và các bạn. Hôm nay nhóm chúng em xin trình bày dự án Vật lí Cơ–Nhiệt: Hệ thống tưới nước tự động, ứng dụng trực tiếp các định luật Cơ học chất lưu và Nhiệt động lực học để tiết kiệm nước và tự động hóa tưới cây an toàn ở mức 5V DC.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 2: THÀNH VIÊN & % HOÀN THÀNH ==================== -->
+    <section class="slide" data-transition="slide" data-title="2. Danh sách nhóm &amp; % hoàn thành">
+      <div class="slide-kicker">Tổ chức nhóm &amp; Phân công nhiệm vụ</div>
+      <h2>Thành viên nhóm &amp; Mức độ hoàn thành</h2>
+      <div class="cols-60-40">
+        <div style="display:flex;flex-direction:column;justify-content:center;">
+          <table class="stbl">
+            <thead>
+              <tr><th style="width:70px;">STT</th><th style="width:290px;">Họ và tên</th><th>Nhiệm vụ chính</th><th style="width:225px;">Hoàn thành</th></tr>
+            </thead>
+            <tbody id="s2TeamBody"></tbody>
+          </table>
+        </div>
+        <figure class="photo" data-slot="s2_nhom" data-label="Ảnh tập thể thành viên nhóm"></figure>
+      </div>
+      <aside class="notes">Đây là danh sách 6 thành viên của nhóm kèm phân công rõ ràng cho từng mảng: cơ khí đường ống, mạch Arduino, đo đạc thực nghiệm và thiết kế báo cáo. Cả nhóm đều hoàn thành tốt phần việc được giao.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 3: CONCEIVE - ĐẶT VẤN ĐỀ ==================== -->
+    <section class="slide" data-transition="fade" data-title="3. Conceive: Đặt vấn đề &amp; Mục tiêu">
+      <div class="slide-kicker">Giai đoạn 1 — Conceive (Hình thành ý tưởng)</div>
+      <h2>Vì sao cần hệ thống tưới nước tự động?</h2>
+      <div class="cols-2">
+        <div style="display:flex;flex-direction:column;gap:20px;justify-content:center;">
+          <div class="card card-red fragment">
+            <h3>⏱️ Tưới tay tốn công &amp; không đều</h3>
+            <p style="margin:0;">Phải canh giờ tưới mỗi ngày, khó biết chính xác khi nào đất thực sự cần nước.</p>
+          </div>
+          <div class="card card-amber fragment">
+            <h3>💧 Lãng phí nước &amp; dễ gây úng rễ</h3>
+            <p style="margin:0;">Tưới theo cảm tính khiến nước chảy tràn, bốc hơi hoặc làm ngập úng gốc cây.</p>
+          </div>
+          <div class="card card-blue fragment">
+            <h3>✈️ Quên tưới khi đi học / đi vắng</h3>
+            <p style="margin:0;">Ngày nắng nóng đất mất ẩm rất nhanh; cây dễ héo nếu vắng nhà 2–3 ngày.</p>
+          </div>
+          <div class="card card-green fragment">
+            <h3>🎯 Mục tiêu dự án</h3>
+            <p style="margin:0;"><strong>Tự động đo ẩm đất &amp; nhiệt độ • Tiết kiệm 30–40% nước • An toàn tuyệt đối 5V DC • Chi phí sinh viên (~350k).</strong></p>
+          </div>
+        </div>
+        <figure class="photo" data-slot="s3_thucte" data-label="Ảnh cây héo hoặc vườn/chậu thực tế"></figure>
+      </div>
+      <aside class="notes">Bắt đầu ở bước Conceive: chúng em nhận thấy 3 vấn đề thực tế khi chăm sóc cây bằng tay là tốn công, dễ lãng phí nước và hay quên tưới. Mục tiêu của nhóm là chế tạo mô hình tưới tự động gọn nhẹ, an toàn 5V và chứng minh được nguyên lý Vật lí Cơ–Nhiệt.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 4: LÝ THUYẾT 1 - TORRICELLI ==================== -->
+    <section class="slide" data-transition="slide" data-title="4. Lý thuyết 1: Áp suất thủy tĩnh &amp; Torricelli">
+      <div class="slide-kicker">Cơ sở lý thuyết — Chương 8: Cơ học chất lưu</div>
+      <h2>Áp suất thủy tĩnh &amp; Công thức Torricelli</h2>
+      <div class="cols-2">
+        <div style="display:flex;flex-direction:column;justify-content:center;">
+          <div class="formula-lg">P = P₀ + ρ·g·h</div>
+          <div class="formula-lg" style="color:var(--green);border-left-color:var(--green);background:var(--green-soft);">v = √(2·g·h) &nbsp;|&nbsp; Q = A·v</div>
+          <div class="card" style="margin-bottom:20px;">
+            <p><strong>Ví dụ thay số chuẩn (h = 1.0 m):</strong></p>
+            <p class="mono" style="color:var(--blue);font-weight:700;">v = √(2 × 9.81 × 1.0) = 4.43 m/s</p>
+            <p class="sub-text" style="margin:0;">Chiều cao mực nước h càng lớn → áp suất đáy càng cao → vận tốc tia nước và lưu lượng càng lớn.</p>
+          </div>
+          <div class="card card-amber">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <strong>Kéo thử chiều cao cột áp h:</strong>
+              <span class="mono" style="font-size:32px;font-weight:800;color:var(--amber);" id="s4HVal">1.00 m</span>
+            </div>
+            <input type="range" class="srange" id="s4RangeH" min="0.2" max="1.5" step="0.05" value="1.0" />
+            <div class="mono" style="margin-top:12px;font-size:28px;font-weight:700;" id="s4CalcOut">v = 4.43 m/s • Q (d=6mm) = 125.2 ml/s</div>
+          </div>
+        </div>
+        <div class="card" style="display:flex;align-items:center;justify-content:center;">
+          <svg id="s4TorrSvg" viewBox="0 0 760 660" width="760" height="660" xmlns="http://www.w3.org/2000/svg">
+            <!-- Ground -->
+            <line x1="30" y1="600" x2="730" y2="600" stroke="#64748b" stroke-width="6"/>
+            <!-- Tank -->
+            <rect x="80" y="90" width="210" height="450" rx="14" fill="none" stroke="#334155" stroke-width="6"/>
+            <rect id="s4WaterRect" x="85" y="180" width="200" height="356" rx="8" fill="rgba(2,132,199,0.28)"/>
+            <!-- Height dimension arrow -->
+            <line id="s4HLine" x1="58" y1="180" x2="58" y2="510" stroke="#d97706" stroke-width="5" stroke-dasharray="10,6"/>
+            <text id="s4HText" x="28" y="345" text-anchor="middle" font-size="26" font-weight="800" fill="#d97706" transform="rotate(-90 28 345)">h = 1.00 m</text>
+            <!-- Hole & jet -->
+            <rect x="286" y="498" width="22" height="24" fill="#0284c7"/>
+            <path id="s4JetPath" d="M 308 510 Q 480 510 610 598" fill="none" stroke="#0284c7" stroke-width="12" stroke-linecap="round" class="flow-fast"/>
+            <text x="185" y="135" text-anchor="middle" font-size="26" font-weight="800" fill="#0f172a">Bình chứa</text>
+            <text id="s4JetLabel" x="510" y="465" text-anchor="middle" font-size="28" font-weight="800" fill="#0284c7">v = 4.43 m/s</text>
+            <text x="510" y="640" text-anchor="middle" font-size="24" font-weight="700" fill="#475569">Tầm phun phụ thuộc độ cao cột áp h</text>
+          </svg>
+        </div>
+      </div>
+      <aside class="notes">Về mặt Vật lý, áp suất ở đáy bình tuân theo P = P0 + rho*g*h. Từ phương trình Bernoulli ta suy ra công thức Torricelli v = căn(2gh). Như trên mô hình tương tác, khi tăng chiều cao bình h từ 0.2m lên 1.5m, vận tốc tia nước tăng rõ rệt.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 5: LÝ THUYẾT 2 - LIÊN TỤC & CHIA NHÁNH ==================== -->
+    <section class="slide" data-transition="slide" data-title="5. Lý thuyết 2: Phương trình liên tục">
+      <div class="slide-kicker">Cơ sở lý thuyết — Chương 8: Động lực học chất lưu</div>
+      <h2>Phương trình liên tục &amp; Chia nhánh ống tưới</h2>
+      <div class="cols-40-60">
+        <div style="display:flex;flex-direction:column;justify-content:center;gap:18px;">
+          <div class="formula-lg">A₁·v₁ = A₂·v₂ = Q</div>
+          <div class="formula-lg" style="color:var(--green);border-left-color:var(--green);background:var(--green-soft);">Q_tổng = Q₁ + Q₂ + Q₃</div>
+          <div class="card">
+            <ul>
+              <li><strong>Đoạn ống thắt hẹp (đầu nhỏ giọt):</strong> Tiết diện A₂ nhỏ hơn A₁ → vận tốc dòng v₂ tăng nhanh hơn.</li>
+              <li><strong>Tê chia 3 nhánh:</strong> Tổng lưu lượng được bảo toàn nên mỗi nhánh nhận khoảng Q/3.</li>
+              <li><strong>Ứng dụng:</strong> Dùng van/đầu nhỏ giọt cân bằng lưu lượng giữa chậu gần và chậu xa.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="card" style="display:flex;align-items:center;justify-content:center;">
+          <svg viewBox="0 0 880 640" width="880" height="640" xmlns="http://www.w3.org/2000/svg">
+            <!-- Top section: Venturi/Constriction -->
+            <text x="440" y="42" text-anchor="middle" font-size="28" font-weight="800" fill="#0f172a">1. Ống thắt hẹp: A₂ &lt; A₁ ⇒ v₂ &gt; v₁</text>
+            <path d="M 60 90 L 310 90 L 380 124 L 540 124 L 610 90 L 820 90" fill="none" stroke="#334155" stroke-width="6"/>
+            <path d="M 60 210 L 310 210 L 380 176 L 540 176 L 610 210 L 820 210" fill="none" stroke="#334155" stroke-width="6"/>
+            <!-- Slow flow wide -->
+            <line x1="75" y1="150" x2="320" y2="150" stroke="#0284c7" stroke-width="14" class="flow-slow"/>
+            <!-- Fast flow narrow -->
+            <line x1="340" y1="150" x2="570" y2="150" stroke="#dc2626" stroke-width="12" class="flow-fast"/>
+            <!-- Slow flow exit -->
+            <line x1="590" y1="150" x2="805" y2="150" stroke="#0284c7" stroke-width="14" class="flow-slow"/>
+            <text x="190" y="252" text-anchor="middle" font-size="24" font-weight="700" fill="#0284c7">A₁ lớn • v₁ chậm</text>
+            <text x="460" y="252" text-anchor="middle" font-size="24" font-weight="800" fill="#dc2626">A₂ nhỏ • v₂ NHANH</text>
+            <text x="710" y="252" text-anchor="middle" font-size="24" font-weight="700" fill="#0284c7">A₁ lớn • v₁ chậm</text>
+
+            <!-- Bottom section: 3-way split -->
+            <text x="440" y="340" text-anchor="middle" font-size="28" font-weight="800" fill="#0f172a">2. Chia 3 nhánh tưới: Q_tổng = Q₁ + Q₂ + Q₃</text>
+            <line x1="60" y1="420" x2="730" y2="420" stroke="#0284c7" stroke-width="14" class="flow-line"/>
+            <line x1="330" y1="420" x2="330" y2="555" stroke="#059669" stroke-width="9" class="flow-slow"/>
+            <line x1="530" y1="420" x2="530" y2="555" stroke="#059669" stroke-width="9" class="flow-slow"/>
+            <line x1="730" y1="420" x2="730" y2="555" stroke="#059669" stroke-width="9" class="flow-slow"/>
+            <circle cx="330" cy="420" r="14" fill="#d97706"/>
+            <circle cx="530" cy="420" r="14" fill="#d97706"/>
+            <circle cx="730" cy="420" r="14" fill="#d97706"/>
+            <text x="155" y="395" text-anchor="middle" font-size="26" font-weight="800" fill="#0284c7">Q_tổng</text>
+            <text x="330" y="598" text-anchor="middle" font-size="26" font-weight="800" fill="#059669">Q₁ (Chậu 1)</text>
+            <text x="530" y="598" text-anchor="middle" font-size="26" font-weight="800" fill="#059669">Q₂ (Chậu 2)</text>
+            <text x="730" y="598" text-anchor="middle" font-size="26" font-weight="800" fill="#059669">Q₃ (Chậu 3)</text>
+          </svg>
+        </div>
+      </div>
+      <aside class="notes">Tiếp theo là phương trình liên tục A1*v1 = A2*v2. Khi nước đi qua đầu nhỏ giọt có tiết diện hẹp, vận tốc tăng lên. Đồng thời khi chia ống chính ra 3 chậu, tổng lưu lượng được bảo toàn nên mỗi chậu chỉ nhận khoảng 1/3 lưu lượng bơm.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 6: LÝ THUYẾT 3 - BAY HƠI & NHIỆT HÓA HƠI ==================== -->
+    <section class="slide" data-transition="fade" data-title="6. Lý thuyết 3: Bay hơi &amp; Nhiệt hóa hơi">
+      <div class="slide-kicker">Cơ sở lý thuyết — Chương 10 &amp; 11: Nhiệt động lực học</div>
+      <h2>Sự bay hơi nước từ đất &amp; Nhiệt hóa hơi</h2>
+      <div class="cols-2">
+        <div style="display:flex;flex-direction:column;justify-content:center;">
+          <div class="formula-lg" style="color:var(--amber);border-left-color:var(--amber);background:var(--amber-soft);">Q = m · L &nbsp;(L = 2.26×10⁶ J/kg)</div>
+          <div class="formula-md">Nguyên lý I NĐLH: ΔU = Q − A</div>
+          <div class="card" style="margin-bottom:20px;">
+            <p><strong>Ví dụ tính toán:</strong> Để làm bay hơi <strong>0.1 kg (100 ml)</strong> nước từ chậu cây cần nhiệt lượng:</p>
+            <p class="mono" style="color:var(--red);font-weight:800;">Q = 0.1 × 2.26×10⁶ = 226 kJ</p>
+            <p class="sub-text" style="margin:0;">Nhiệt độ T tăng → phân tử nước bay hơi nhanh hơn → đất mất ẩm nhanh → bản V2 dùng <strong>DHT11</strong> tự tăng ngưỡng tưới khi T &gt; 32°C.</p>
+          </div>
+          <div class="card card-blue">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <strong>Kéo thử nhiệt độ môi trường T:</strong>
+              <span class="mono" style="font-size:32px;font-weight:800;color:var(--red);" id="s6TempVal">30 °C</span>
+            </div>
+            <input type="range" class="srange" id="s6RangeT" min="20" max="40" step="1" value="30" />
+            <div class="mono" style="margin-top:10px;font-size:26px;font-weight:700;" id="s6EvapOut">Tốc độ bay hơi tương đối: 1.30× • Ngưỡng bật V2: 35%</div>
+          </div>
+        </div>
+        <div class="card" style="display:flex;align-items:center;justify-content:center;">
+          <svg id="s6VaporSvg" viewBox="0 0 680 620" width="680" height="620" xmlns="http://www.w3.org/2000/svg">
+            <!-- Sun -->
+            <circle cx="560" cy="95" r="56" fill="#f59e0b"/>
+            <text id="s6SunTxt" x="560" y="106" text-anchor="middle" font-size="30" font-weight="800" fill="#ffffff">30°C</text>
+            <!-- Vapor particles rising -->
+            <g id="s6VaporGroup">
+              <circle class="vapor-dot" cx="210" cy="360" r="14" fill="rgba(2,132,199,0.75)" style="animation-delay:0s;"/>
+              <circle class="vapor-dot" cx="275" cy="370" r="12" fill="rgba(56,189,248,0.85)" style="animation-delay:0.4s;"/>
+              <circle class="vapor-dot" cx="340" cy="355" r="16" fill="rgba(2,132,199,0.7)" style="animation-delay:0.8s;"/>
+              <circle class="vapor-dot" cx="405" cy="368" r="13" fill="rgba(56,189,248,0.85)" style="animation-delay:1.2s;"/>
+              <circle class="vapor-dot" cx="465" cy="360" r="15" fill="rgba(2,132,199,0.75)" style="animation-delay:1.6s;"/>
+              <circle class="vapor-dot" cx="305" cy="365" r="11" fill="rgba(14,165,233,0.8)" style="animation-delay:0.95s;"/>
+              <circle class="vapor-dot" cx="375" cy="362" r="12" fill="rgba(14,165,233,0.8)" style="animation-delay:0.25s;"/>
+            </g>
+            <text x="340" y="190" text-anchor="middle" font-size="28" font-weight="800" fill="#0284c7">Hơi nước thoát ra (Thu nhiệt Q = m·L)</text>
+            <!-- Soil Pot -->
+            <polygon points="140,390 540,390 490,565 190,565" fill="#d97706" stroke="#78350f" stroke-width="6"/>
+            <rect x="135" y="368" width="410" height="32" rx="10" fill="#78350f"/>
+            <text x="340" y="492" text-anchor="middle" font-size="30" font-weight="800" fill="#ffffff">Đất ẩm trong chậu</text>
+          </svg>
+        </div>
+      </div>
+      <aside class="notes">Về Nhiệt động lực học, nước trong đất bay hơi liên tục bằng cách hấp thụ ẩn nhiệt hóa hơi Q = m*L. Khi kéo thanh trượt nhiệt độ lên 36–40 độ C, các phân tử nước bay hơi nhanh gấp đôi, giải thích vì sao trời nắng đất khô nhanh và hệ thống cần cảm biến DHT11 để bù nhiệt.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 7: DESIGN - SƠ ĐỒ MẠCH ĐIỆN ==================== -->
+    <section class="slide" data-transition="zoom" data-title="7. Design: Sơ đồ mạch điện">
+      <div class="slide-kicker">Giai đoạn 2 — Design (Thiết kế phần điện tử)</div>
+      <h2>Sơ đồ đấu mạch an toàn 5V DC</h2>
+      <div class="cols-60-40">
+        <div class="card" style="padding:16px;display:flex;flex-direction:column;justify-content:space-between;">
+          <svg viewBox="0 0 980 540" width="980" height="540" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, sans-serif">
+            <!-- Wires with animated dash -->
+            <path d="M 185 88 L 620 88 L 620 155 L 650 155" fill="none" stroke="#dc2626" stroke-width="5" class="flow-line"/>
+            <path d="M 780 155 L 810 155 L 810 88 L 830 88" fill="none" stroke="#ef4444" stroke-width="5" class="flow-fast"/>
+            <path d="M 520 198 L 650 198" fill="none" stroke="#059669" stroke-width="5" class="flow-line"/>
+            <path d="M 320 230 L 265 230 L 265 340 L 790 340" fill="none" stroke="#0284c7" stroke-width="4" class="flow-line"/>
+            <path d="M 520 155 L 755 155 L 755 425 L 790 425" fill="none" stroke="#0d9488" stroke-width="4" class="flow-slow"/>
+            <path d="M 320 265 L 210 265 L 210 380 L 185 380" fill="none" stroke="#9333ea" stroke-width="4"/>
+            <path d="M 185 125 L 220 125 L 220 495 L 905 495 L 905 160" fill="none" stroke="#334155" stroke-width="5"/>
+
+            <!-- Blocks -->
+            <rect x="20" y="55" width="165" height="90" rx="12" fill="#fee2e2" stroke="#dc2626" stroke-width="4"/>
+            <text x="102" y="95" text-anchor="middle" font-size="22" font-weight="800" fill="#991b1b">ADAPTER</text>
+            <text x="102" y="124" text-anchor="middle" font-size="20" font-weight="700" fill="#7f1d1d">5V–2A riêng</text>
+
+            <rect x="320" y="110" width="200" height="190" rx="14" fill="#e0f2fe" stroke="#0284c7" stroke-width="4"/>
+            <text x="420" y="150" text-anchor="middle" font-size="24" font-weight="800" fill="#075985">ARDUINO</text>
+            <text x="420" y="180" text-anchor="middle" font-size="22" font-weight="700" fill="#0369a1">UNO R3</text>
+            <text x="420" y="218" text-anchor="middle" font-size="20" fill="#0f172a">A0 • D3 • D4</text>
+            <text x="420" y="248" text-anchor="middle" font-size="20" fill="#0f172a">D7 • A4/A5</text>
+
+            <rect x="650" y="130" width="130" height="100" rx="12" fill="#d1fae5" stroke="#059669" stroke-width="4"/>
+            <text x="715" y="174" text-anchor="middle" font-size="22" font-weight="800" fill="#065f46">RELAY 5V</text>
+            <text x="715" y="204" text-anchor="middle" font-size="20" fill="#047857">Opto (D7)</text>
+
+            <rect x="830" y="55" width="135" height="115" rx="12" fill="#fef3c7" stroke="#d97706" stroke-width="4"/>
+            <text x="897" y="95" text-anchor="middle" font-size="22" font-weight="800" fill="#92400e">BƠM 5V</text>
+            <text x="897" y="126" text-anchor="middle" font-size="20" font-weight="700" fill="#dc2626">+ Diode</text>
+            <text x="897" y="152" text-anchor="middle" font-size="20" font-weight="700" fill="#dc2626">1N4007</text>
+
+            <rect x="20" y="330" width="165" height="90" rx="12" fill="#f3e8ff" stroke="#9333ea" stroke-width="4"/>
+            <text x="102" y="370" text-anchor="middle" font-size="22" font-weight="800" fill="#581c87">LCD 1602</text>
+            <text x="102" y="400" text-anchor="middle" font-size="20" fill="#6b21a8">I2C (A4, A5)</text>
+
+            <rect x="790" y="300" width="175" height="80" rx="12" fill="#e0f2fe" stroke="#0284c7" stroke-width="4"/>
+            <text x="877" y="336" text-anchor="middle" font-size="20" font-weight="800" fill="#075985">Ẩm đất v1.2</text>
+            <text x="877" y="364" text-anchor="middle" font-size="20" fill="#0369a1">Chân A0</text>
+
+            <rect x="790" y="395" width="175" height="80" rx="12" fill="#ccfbf1" stroke="#0d9488" stroke-width="4"/>
+            <text x="877" y="430" text-anchor="middle" font-size="20" font-weight="800" fill="#115e59">DHT11 &amp; Phao</text>
+            <text x="877" y="458" text-anchor="middle" font-size="20" fill="#0f766e">D4 &amp; D3</text>
+
+            <text x="530" y="528" text-anchor="middle" font-size="22" font-weight="800" fill="#475569">GND CHUNG (Adapter bơm + Arduino + Cảm biến)</text>
+          </svg>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;">
+            <span class="pill pill-red">⚠️ 1. Không quên nối chung GND</span>
+            <span class="pill pill-amber">⚠️ 2. Gắn Diode 1N4007 chống xung bơm</span>
+            <span class="pill pill-blue">⚠️ 3. Cảm biến đất cắm chân A0</span>
+          </div>
+        </div>
+        <figure class="photo" data-slot="s7_mach" data-label="Ảnh chụp mạch điện đấu thực tế"></figure>
+      </div>
+      <aside class="notes">Đây là sơ đồ mạch điện ở bước Design. Điểm quan trọng giúp mạch chạy ổn định là tách riêng nguồn 5V–2A cho bơm qua module Relay có cách ly quang, nối chung mass GND và bắt buộc gắn Diode 1N4007 dập xung cảm ứng ngược của động cơ bơm.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 8: DESIGN - SƠ ĐỒ ĐƯỜNG ỐNG ==================== -->
+    <section class="slide" data-transition="slide" data-title="8. Design: Sơ đồ đường ống">
+      <div class="slide-kicker">Giai đoạn 2 — Design (Thiết kế thủy lực)</div>
+      <h2>Sơ đồ đường ống &amp; Chia nhánh nhỏ giọt</h2>
+      <div class="cols-60-40">
+        <div class="card" style="padding:18px;display:flex;flex-direction:column;justify-content:space-between;">
+          <svg viewBox="0 0 980 520" width="980" height="520" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, sans-serif">
+            <!-- Base -->
+            <rect x="20" y="455" width="940" height="36" rx="8" fill="#d6b48c" stroke="#92400e" stroke-width="3"/>
+            <!-- Tank -->
+            <rect x="55" y="135" width="215" height="318" rx="16" fill="#f1f5f9" stroke="#334155" stroke-width="5"/>
+            <rect x="61" y="215" width="203" height="232" rx="10" fill="rgba(2,132,199,0.28)"/>
+            <text x="162" y="182" text-anchor="middle" font-size="24" font-weight="800" fill="#0f172a">CAN 5 LÍT</text>
+            <!-- Float -->
+            <rect x="76" y="295" width="76" height="44" rx="8" fill="#ccfbf1" stroke="#0d9488" stroke-width="3"/>
+            <text x="114" y="325" text-anchor="middle" font-size="20" font-weight="800" fill="#115e59">Phao</text>
+            <!-- Pump -->
+            <rect x="168" y="365" width="84" height="68" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="4"/>
+            <text x="210" y="408" text-anchor="middle" font-size="22" font-weight="800" fill="#92400e">Bơm</text>
+            <!-- Animated Main Pipe -->
+            <path d="M 210 365 L 210 72 L 855 72" fill="none" stroke="#0284c7" stroke-width="14" stroke-linejoin="round" class="flow-line"/>
+            <text x="530" y="50" text-anchor="middle" font-size="24" font-weight="800" fill="#0284c7">Ống mềm ID 6–8mm • Tê chia 3 nhánh</text>
+            <!-- 3 branches -->
+            <line x1="455" y1="72" x2="455" y2="275" stroke="#0ea5e9" stroke-width="9" class="flow-slow"/>
+            <line x1="655" y1="72" x2="655" y2="275" stroke="#0ea5e9" stroke-width="9" class="flow-slow"/>
+            <line x1="855" y1="72" x2="855" y2="275" stroke="#0ea5e9" stroke-width="9" class="flow-slow"/>
+            <circle cx="455" cy="72" r="14" fill="#d97706"/>
+            <circle cx="655" cy="72" r="14" fill="#d97706"/>
+            <circle cx="855" cy="72" r="14" fill="#d97706"/>
+            <!-- 3 Pots -->
+            <polygon points="385,305 525,305 505,452 405,452" fill="#d97706" stroke="#78350f" stroke-width="4"/>
+            <text x="455" y="388" text-anchor="middle" font-size="24" font-weight="800" fill="#fff">Chậu 1</text>
+            <polygon points="585,305 725,305 705,452 605,452" fill="#d97706" stroke="#78350f" stroke-width="4"/>
+            <text x="655" y="388" text-anchor="middle" font-size="24" font-weight="800" fill="#fff">Chậu 2</text>
+            <polygon points="785,305 925,305 905,452 805,452" fill="#d97706" stroke="#78350f" stroke-width="4"/>
+            <text x="855" y="388" text-anchor="middle" font-size="24" font-weight="800" fill="#fff">Chậu 3</text>
+          </svg>
+          <p class="sub-text" style="margin:8px 0 0;">Hộp mạch điện đặt trên giá <strong>cao hơn mực nước</strong>; phao lắp cao hơn bơm ~2 cm để chống chạy khô tuyệt đối.</p>
+        </div>
+        <figure class="photo" data-slot="s8_ongnuoc" data-label="Ảnh hệ thống đường ống &amp; chậu thực tế"></figure>
+      </div>
+      <aside class="notes">Về bố trí thủy lực, bơm chìm đặt đáy can 5 lít đẩy nước qua ống silicon mềm và tê chia thành 3 nhánh nhỏ giọt. Phao chống cạn được gắn cao hơn thân bơm để đảm bảo bơm không bao giờ chạy khô.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 9: LINH KIỆN & KINH PHÍ ==================== -->
+    <section class="slide" data-transition="fade" data-title="9. Linh kiện &amp; Kinh phí dự toán">
+      <div class="slide-kicker">Chuẩn bị vật tư — Tiết kiệm cho sinh viên năm nhất</div>
+      <h2>Danh sách linh kiện chính &amp; Kinh phí ước tính</h2>
+      <div class="cols-60-40">
+        <div>
+          <table class="stbl">
+            <thead>
+              <tr><th>Linh kiện chính</th><th>Nơi mua</th><th style="text-align:right;">Giá ước tính</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Arduino Uno R3 (CH340) + cáp USB</td><td>Shopee</td><td class="mono" style="text-align:right;">95.000 ₫</td></tr>
+              <tr><td>Cảm biến ẩm đất Điện dung v1.2 + YL-69 (V1)</td><td>Shopee</td><td class="mono" style="text-align:right;">37.000 ₫</td></tr>
+              <tr><td>Cảm biến DHT11 + Phao báo mực nước</td><td>Shopee</td><td class="mono" style="text-align:right;">45.000 ₫</td></tr>
+              <tr><td>Màn hình LCD 1602 hàn sẵn I2C</td><td>Shopee</td><td class="mono" style="text-align:right;">52.000 ₫</td></tr>
+              <tr><td>Module Relay 5V Opto + Bơm chìm 5V + Ống</td><td>Shopee</td><td class="mono" style="text-align:right;">53.000 ₫</td></tr>
+              <tr><td>Adapter 5V–2A riêng + Combo Diode, Nút, Còi, Dây</td><td>Shopee</td><td class="mono" style="text-align:right;">80.000 ₫</td></tr>
+              <tr><td>Tê chia nhánh, can 5L, hộp nhựa, 3 chậu cây</td><td>Tiệm lẻ</td><td class="mono" style="text-align:right;">85.000 ₫</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:22px;justify-content:center;">
+          <div class="card card-green" style="text-align:center;">
+            <div style="font-size:26px;font-weight:700;color:var(--green);">TỔNG KINH PHÍ ƯỚC TÍNH</div>
+            <div class="mono" style="font-size:66px;font-weight:800;color:var(--green);margin:10px 0;">~447.000 ₫</div>
+            <div style="font-size:26px;">Chia 6 thành viên ≈ <strong>74.500 ₫ / người</strong></div>
+          </div>
+          <div class="card card-amber">
+            <h3>💡 Lưu ý tiết kiệm</h3>
+            <ul style="margin:0;">
+              <li>Giá trên chỉ là <strong>ước tính tham khảo</strong>.</li>
+              <li>Tận dụng củ sạc 5V cũ &amp; chậu cây sẵn có thể giảm xuống chỉ còn <strong>~350.000 ₫</strong>.</li>
+              <li>Gom toàn bộ đồ điện tử vào <strong>1 shop Shopee</strong> để chỉ tốn 1 lần phí ship.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <aside class="notes">Tổng chi phí vật tư dự toán chỉ khoảng 350 đến 450 nghìn đồng cho cả nhóm, chia đều 6 bạn khoảng 60 đến 75 nghìn mỗi người — rất phù hợp với sinh viên năm nhất và linh kiện cực dễ tìm mua.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 10: IMPLEMENT - THI CÔNG ==================== -->
+    <section class="slide" data-transition="slide" data-title="10. Implement: Quá trình thi công">
+      <div class="slide-kicker">Giai đoạn 3 — Implement (Chế tạo &amp; Lắp ráp mô hình)</div>
+      <h2>Minh chứng quá trình thi công thực tế</h2>
+      <div class="grid-2x2">
+        <figure class="photo" data-slot="s10_lap1" data-label="1. Hiệu chuẩn cảm biến (đọc raw khô &amp; ướt)"></figure>
+        <figure class="photo" data-slot="s10_lap2" data-label="2. Đấu Relay 5V, Bơm &amp; Diode 1N4007"></figure>
+        <figure class="photo" data-slot="s10_lap3" data-label="3. Lắp phao báo mực nước trong can 5L"></figure>
+        <figure class="photo" data-slot="s10_lap4" data-label="4. Đi ống mềm, tê chia nhánh &amp; đầu nhỏ giọt"></figure>
+      </div>
+      <aside class="notes">Ở giai đoạn Implement, cả nhóm đã cùng nhau thực hiện 4 công đoạn chính: hiệu chuẩn giá trị cảm biến trên Serial Monitor, đấu mạch Relay kèm Diode chống nhiễu, lắp phao chống chạy khô và đi đường ống tưới nhỏ giọt cho các chậu cây.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 11: SẢN PHẨM VERSION 1 ==================== -->
+    <section class="slide" data-transition="flip" data-title="11. Sản phẩm Version 1">
+      <div class="slide-kicker">Phiên bản thử nghiệm đầu tiên</div>
+      <h2>Sản phẩm Version 1 (Cơ bản)</h2>
+      <div class="cols-2">
+        <div style="display:flex;flex-direction:column;gap:22px;">
+          <div class="card card-amber">
+            <h3>Cấu hình Version 1</h3>
+            <ul>
+              <li>Dùng cảm biến độ ẩm đất <strong>điện trở YL-69</strong> (2 chân kim loại).</li>
+              <li>Chế độ <strong>bơm liên tục</strong> (<code>WATERING_MODE = 1</code>) từ 35% lên 60%.</li>
+              <li>Chưa gắn phao bảo vệ cạn nước và chưa đo nhiệt độ DHT11.</li>
+            </ul>
+          </div>
+          <figure class="photo" data-slot="s11_yl69" data-label="Ảnh cảm biến YL-69 bị rỉ sau vài ngày"></figure>
+        </div>
+        <figure class="photo" data-slot="s11_v1" data-label="Ảnh sản phẩm Version 1 hoàn chỉnh"></figure>
+      </div>
+      <aside class="notes">Đây là sản phẩm Version 1 của nhóm: sử dụng cảm biến điện trở YL-69 và bơm liên tục đến khi đạt ngưỡng 60%. Hệ thống chạy được nhưng khi thử nghiệm thực tế 24 giờ đã bộc lộ một số nhược điểm quan trọng.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 12: NHẬN XÉT V1 - VẤN ĐỀ ==================== -->
+    <section class="slide" data-transition="fade" data-title="12. Nhận xét V1: Các vấn đề phát sinh">
+      <div class="slide-kicker">Đánh giá thực nghiệm Version 1</div>
+      <h2>Nhận xét V1 — 3 vấn đề cần cải tiến</h2>
+      <div class="cols-2">
+        <div style="display:flex;flex-direction:column;gap:22px;justify-content:center;">
+          <div class="card card-red fragment">
+            <h3>1. Bị tưới lố (Overshoot 75–85%)</h3>
+            <p style="margin:0;">Nước cần thời gian thấm mao dẫn xuống rễ; khi cảm biến vừa báo 60% thì mặt đất đã đọng nhiều nước dư, tiếp tục thấm đẩy độ ẩm vọt lên gần 80%.</p>
+          </div>
+          <div class="card card-amber fragment">
+            <h3>2. Cảm biến YL-69 bị rỉ sét do điện phân</h3>
+            <p style="margin:0;">Dòng DC chạy qua 2 chân kim loại trong đất ẩm gây ăn mòn cực dương, làm giá trị đo trôi dần chỉ sau 2–3 ngày.</p>
+          </div>
+          <div class="card card-blue fragment">
+            <h3>3. Nguy cơ bơm chạy khô &amp; không bù nhiệt</h3>
+            <p style="margin:0;">Nếu hết nước trong bình bơm vẫn quay gây nóng hỏng; trời nắng gắt &gt;32°C đất khô nhanh nhưng ngưỡng tưới vẫn giữ cố định.</p>
+          </div>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;">
+          <h3 style="text-align:center;color:var(--red);">Đồ thị độ ẩm đất V1 (Bơm liên tục bị vọt lố)</h3>
+          <div style="flex:1;min-height:0;">
+            <canvas class="slide-canvas" id="s12Canvas" width="840" height="580"></canvas>
+          </div>
+        </div>
+      </div>
+      <aside class="notes">Từ thử nghiệm V1, chúng em rút ra 3 hạn chế lớn: hiện tượng tưới lố overshoot do độ trễ thấm của đất, cảm biến YL-69 bị điện phân rỉ sét và thiếu bảo vệ cạn nước. Như trên biểu đồ, đường độ ẩm của V1 vọt hẳn qua vạch mục tiêu 60% lên tới gần 80%.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 13: CẢI TIẾN VERSION 2 ==================== -->
+    <section class="slide" data-transition="flip" data-title="13. Cải tiến Version 2">
+      <div class="slide-kicker">Tối ưu hóa sản phẩm (15% điểm cải tiến)</div>
+      <h2>Cải tiến từ Version 1 → Version 2</h2>
+      <div class="cols-60-40">
+        <div style="display:flex;flex-direction:column;gap:20px;">
+          <table class="stbl">
+            <thead>
+              <tr><th>Tiêu chí</th><th>Version 1</th><th>Version 2 (Tối ưu)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Cảm biến đất</strong></td><td>Điện trở YL-69 (dễ rỉ)</td><td style="color:var(--green);font-weight:700;">Điện dung v1.2 (không rỉ)</td></tr>
+              <tr><td><strong>Chiến lược bơm</strong></td><td>Bơm liên tục → overshoot</td><td style="color:var(--green);font-weight:700;">Tưới xung 3s bơm / 10s thấm</td></tr>
+              <tr><td><strong>Ngưỡng trễ</strong></td><td>Đơn ngưỡng</td><td style="color:var(--green);font-weight:700;">Hysteresis 35% bật / 60% tắt</td></tr>
+              <tr><td><strong>Bảo vệ &amp; Bù nhiệt</strong></td><td>Không phao, không DHT11</td><td style="color:var(--green);font-weight:700;">Phao D3 chống cạn + DHT11 bù +5% khi T &gt; 32°C</td></tr>
+            </tbody>
+          </table>
+          <figure class="photo" style="flex:1;" data-slot="s13_dien_dung" data-label="Ảnh cảm biến điện dung Capacitive v1.2"></figure>
+        </div>
+        <figure class="photo" data-slot="s13_v2" data-label="Ảnh sản phẩm Version 2 hoàn thiện"></figure>
+      </div>
+      <aside class="notes">Để khắc phục triệt để 3 vấn đề trên, nhóm nâng cấp lên Version 2: thay cảm biến điện dung v1.2 không bị điện phân, đổi thuật toán sang tưới xung 3 giây nghỉ 10 giây cho nước kịp thấm, gắn thêm phao chống cạn D3 và cảm biến DHT11 bù nhiệt khi trời nóng.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 14: OPERATE - MÔ HÌNH VẬN HÀNH DEMO ==================== -->
+    <section class="slide" data-transition="zoom" data-title="14. Operate: Mô hình vận hành &amp; Video demo">
+      <div class="slide-kicker">Giai đoạn 4 — Operate (Vận hành trực quan)</div>
+      <h2>Mô phỏng vận hành 24h &amp; Video demo thật</h2>
+      <div class="cols-60-40">
+        <div class="card" style="display:flex;flex-direction:column;gap:14px;">
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+            <button class="sbtn sbtn-blue" id="s14Play">▶ Chạy 24h</button>
+            <button class="sbtn" id="s14Pause">⏸ Dừng</button>
+            <button class="sbtn" id="s14Reset">↺ 0h</button>
+            <button class="sbtn" id="s14V1">V1 (Liên tục)</button>
+            <button class="sbtn active" id="s14V2">V2 (Xung)</button>
+            <span class="pill pill-blue mono" style="margin-left:auto;" id="s14Clock">00:00 • 25.0°C</span>
+          </div>
+          <div style="flex:1;min-height:0;">
+            <canvas class="slide-canvas" id="s14Canvas" width="960" height="520"></canvas>
+          </div>
+          <div class="mono" style="font-size:26px;font-weight:700;display:flex;justify-content:space-between;" id="s14Stats">
+            <span>Nước 24h: —</span><span>Đỉnh ẩm: —</span>
+          </div>
+        </div>
+        <figure class="photo" data-slot="s14_video" data-accept="image/*,video/*" data-label="Bấm chèn Video demo thực tế (.mp4) hoặc ảnh"></figure>
+      </div>
+      <aside class="notes">Ở đây nhóm minh họa đồng thời mô phỏng 24 giờ ngày–đêm bên trái (có thể bấm chuyển đổi trực tiếp giữa V1 và V2 để thấy mực nước bình giảm ít hơn hẳn ở V2) và video quay mô hình chạy thực tế của nhóm ở bên phải.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 15: KẾT QUẢ 1 - LƯU LƯỢNG VS TORRICELLI ==================== -->
+    <section class="slide" data-transition="slide" data-title="15. Kết quả 1: Lưu lượng vs Torricelli">
+      <div class="slide-kicker">Kết quả thực nghiệm — Kiểm chứng Cơ học chất lưu</div>
+      <h2>Đo lưu lượng thực tế so sánh lý thuyết Torricelli</h2>
+      <div class="cols-60-40">
+        <div style="display:flex;flex-direction:column;gap:18px;">
+          <table class="stbl">
+            <thead>
+              <tr><th>h (m)</th><th>Q đo (ml/s)</th><th>v thực (m/s)</th><th>v Torricelli</th><th>Hệ số k</th></tr>
+            </thead>
+            <tbody id="s15FlowBody"></tbody>
+          </table>
+          <div style="flex:1;min-height:0;">
+            <canvas class="slide-canvas" id="s15Canvas" width="940" height="390"></canvas>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:18px;">
+          <div class="card card-blue">
+            <h3>🔍 Nhận xét Vật lý</h3>
+            <p style="margin:0;">Lưu lượng thực tế tăng theo quy luật <strong>√h</strong> khớp với Torricelli. Hệ số lưu lượng <strong>k ≈ 40–55%</strong> do ma sát nhớt dọc ống mềm ID 6mm và tổn thất cục bộ tại đầu nối.</p>
+          </div>
+          <figure class="photo" style="flex:1;" data-slot="s15_docluuluong" data-label="Ảnh đo lưu lượng bằng ca đong &amp; bấm giờ"></figure>
+        </div>
+      </div>
+      <aside class="notes">Nhóm đã đo thực nghiệm lưu lượng nước bằng ca đong và đồng hồ bấm giờ ở 4 mức chiều cao h từ 0.25m đến 1.0m. Đường cong thực nghiệm có dạng căn bậc hai h rất khớp với công thức Torricelli, với hệ số tổn thất k phản ánh ma sát nhớt thành ống.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 16: KẾT QUẢ 2 - V1 SO VỚI V2 ==================== -->
+    <section class="slide" data-transition="zoom" data-title="16. Kết quả 2: Hiệu quả V1 vs V2">
+      <div class="slide-kicker">Kết quả thực nghiệm — Đánh giá cải tiến V1 → V2</div>
+      <h2>So sánh hiệu quả tiết kiệm nước: V1 vs V2</h2>
+      <div class="cols-40-60">
+        <div style="display:flex;flex-direction:column;gap:24px;justify-content:center;">
+          <div class="card card-green" style="text-align:center;">
+            <div style="font-size:28px;font-weight:700;color:var(--green);">TIẾT KIỆM LƯỢNG NƯỚC</div>
+            <div class="mono" style="font-size:88px;font-weight:900;color:var(--green);line-height:1.1;margin:10px 0;" id="s16SavePct">0.0%</div>
+            <div style="font-size:26px;" id="s16WaterSub">1450 ml → 920 ml / 24h</div>
+          </div>
+          <div class="card card-blue" style="text-align:center;">
+            <div style="font-size:28px;font-weight:700;color:var(--blue);">GIẢM TƯỚI LỐ (OVERSHOOT)</div>
+            <div class="mono" style="font-size:64px;font-weight:900;color:var(--blue);margin:6px 0;" id="s16OverSub">79% → 63%</div>
+            <div class="sub-text">Sát ngưỡng mục tiêu 60%, rễ cây không bị úng</div>
+          </div>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;">
+          <h3 style="text-align:center;">Biểu đồ so sánh trực tiếp V1 (Liên tục) vs V2 (Tưới xung)</h3>
+          <div style="flex:1;min-height:0;">
+            <canvas class="slide-canvas" id="s16Canvas" width="960" height="600"></canvas>
+          </div>
+        </div>
+      </div>
+      <aside class="notes">Đây là kết quả ấn tượng nhất của dự án: khi chuyển sang Version 2 với tưới xung 3 giây nghỉ 10 giây, lượng nước tiêu thụ trong 24 giờ giảm từ 1450 ml xuống còn 920 ml — tiết kiệm hơn 36%, đồng thời độ ẩm đỉnh giảm từ 79% về sát mục tiêu 63%.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 17: ỨNG DỤNG THỰC TẾ ==================== -->
+    <section class="slide" data-transition="fade" data-title="17. Ứng dụng thực tế &amp; Mở rộng">
+      <div class="slide-kicker">Giá trị thực tiễn &amp; Khả năng nhân rộng</div>
+      <h2>Ứng dụng thực tế của hệ thống</h2>
+      <div class="cols-4" style="align-items:stretch;">
+        <div class="card card-green fragment" style="display:flex;flex-direction:column;justify-content:center;gap:14px;">
+          <div style="font-size:64px;">🏡</div>
+          <h3>Vườn nhà &amp; Ban công</h3>
+          <p>Tự động chăm sóc chậu cây gia đình khi chủ nhà đi làm hoặc đi du lịch dài ngày.</p>
+        </div>
+        <div class="card card-blue fragment" style="display:flex;flex-direction:column;justify-content:center;gap:14px;">
+          <div style="font-size:64px;">🌿</div>
+          <h3>Nhà kính nông nghiệp</h3>
+          <p>Kết hợp cảm biến nhiệt độ–độ ẩm tối ưu lượng nước và giảm sốc nhiệt cho cây trồng.</p>
+        </div>
+        <div class="card card-amber fragment" style="display:flex;flex-direction:column;justify-content:center;gap:14px;">
+          <div style="font-size:64px;">🌳</div>
+          <h3>Khuôn viên &amp; Công viên</h3>
+          <p>Tưới nhỏ giọt chia nhánh đồng đều cho bồn hoa, thảm cỏ trường học và khu công nghiệp.</p>
+        </div>
+        <div class="card fragment" style="display:flex;flex-direction:column;justify-content:center;gap:14px;border-color:var(--blue);">
+          <div style="font-size:64px;">📱</div>
+          <h3>Mở rộng IoT (ESP32)</h3>
+          <p>Nâng cấp lên ESP32 kết nối Wi-Fi để theo dõi độ ẩm và bật tưới từ xa qua điện thoại.</p>
+        </div>
+      </div>
+      <aside class="notes">Hệ thống có tính ứng dụng rất cao từ quy mô ban công gia đình, bồn hoa khuôn viên trường cho đến nhà kính nông nghiệp, và có thể dễ dàng nâng cấp lên ESP32 để điều khiển qua điện thoại trong các học phần tiếp theo.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 18: LÀM VIỆC NHÓM & BIÊN BẢN ==================== -->
+    <section class="slide" data-transition="slide" data-title="18. Làm việc nhóm: Họp nhóm &amp; Biên bản">
+      <div class="slide-kicker">Minh chứng làm việc nhóm (Số ảnh = Số buổi họp)</div>
+      <h2>Nhật ký họp nhóm &amp; Biên bản thảo luận</h2>
+      <div class="cols-60-40">
+        <div class="grid-2x2">
+          <figure class="photo" data-slot="s18_hop1" data-label="Buổi 1: Chốt đề tài &amp; phân công"></figure>
+          <figure class="photo" data-slot="s18_hop2" data-label="Buổi 2: Lắp ráp &amp; chạy thử V1"></figure>
+          <figure class="photo" data-slot="s18_hop3" data-label="Buổi 3: Cải tiến V2 &amp; đo số liệu"></figure>
+          <figure class="photo" data-slot="s18_hop4" data-label="Buổi 4: Hoàn thiện Slide &amp; tổng duyệt"></figure>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <figure class="photo" style="flex:1;" data-slot="s18_bienban" data-label="Ảnh chụp Biên bản họp nhóm có chữ ký"></figure>
+          <div class="card card-amber" style="padding:14px 20px;">
+            <div style="font-size:24px;"><strong>Ghi chú:</strong> <span data-edit="s18_note">4 buổi họp nhóm đầy đủ thành viên • Đảm bảo số ảnh = số buổi họp theo đúng yêu cầu đề cương.</span></div>
+          </div>
+        </div>
+      </div>
+      <aside class="notes">Đây là minh chứng 4 buổi họp trực tiếp của nhóm kèm ảnh chụp biên bản họp ghi rõ thời gian, địa điểm và nội dung phân công cho từng thành viên.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 19: KẾT LUẬN & HỎI ĐÁP ==================== -->
+    <section class="slide" data-transition="zoom" data-title="19. Kết luận &amp; Hỏi đáp">
+      <div class="cols-60-40" style="align-items:center;">
+        <div style="display:flex;flex-direction:column;gap:22px;">
+          <div class="slide-kicker">Tổng kết dự án</div>
+          <h1>Kết luận &amp; Cảm ơn</h1>
+          <div class="card card-green">
+            <ul style="margin:0;">
+              <li><strong>Đạt mục tiêu đề ra:</strong> Chế tạo thành công mô hình tưới tự động an toàn 5V DC, hoạt động ổn định.</li>
+              <li><strong>Hiệu quả cải tiến V2:</strong> Tiết kiệm ~36% nước, giảm overshoot, chống rỉ cảm biến &amp; chống bơm chạy khô.</li>
+              <li><strong>Đúng nguyên lý Vật lý:</strong> Kiểm chứng thực nghiệm Torricelli, phương trình liên tục và quá trình bay hơi nhiệt hóa hơi.</li>
+            </ul>
+          </div>
+          <div class="card card-blue">
+            <p style="margin:0;"><strong>Hướng phát triển:</strong> Tích hợp năng lượng mặt trời mini và điều khiển qua Wi-Fi (ESP32).</p>
+          </div>
+          <div style="font-size:42px;font-weight:800;color:var(--blue);margin-top:8px;">Cảm ơn thầy và các bạn đã lắng nghe!</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;">
+          <svg viewBox="0 0 420 480" width="380" height="440" xmlns="http://www.w3.org/2000/svg">
+            <rect x="195" y="16" width="30" height="80" rx="10" fill="#0284c7"/>
+            <polygon points="186,96 234,96 218,120 202,120" fill="#0369a1"/>
+            <g class="anim-drop"><path d="M210 130 C222 148 222 164 210 164 C198 164 198 148 210 130 Z" fill="#38bdf8"/></g>
+            <g class="anim-drop-2"><path d="M210 130 C222 148 222 164 210 164 C198 164 198 148 210 130 Z" fill="#0284c7"/></g>
+            <path d="M210 335 Q208 270 210 225" stroke="#15803d" stroke-width="10" fill="none" stroke-linecap="round"/>
+            <ellipse cx="165" cy="265" rx="52" ry="22" transform="rotate(-24 165 265)" fill="#16a34a"/>
+            <ellipse cx="256" cy="252" rx="54" ry="22" transform="rotate(22 256 252)" fill="#22c55e"/>
+            <ellipse cx="210" cy="204" rx="34" ry="18" transform="rotate(-8 210 204)" fill="#10b981"/>
+            <polygon points="105,335 315,335 285,455 135,455" fill="#d97706" stroke="#92400e" stroke-width="6"/>
+            <rect x="92" y="316" width="236" height="28" rx="10" fill="#f59e0b" stroke="#92400e" stroke-width="5"/>
+            <text x="210" y="408" text-anchor="middle" font-size="30" font-weight="800" fill="#ffffff">Q &amp; A</text>
+          </svg>
+          <span class="pill pill-green">Mời thầy &amp; các bạn đặt câu hỏi!</span>
+        </div>
+      </div>
+      <aside class="notes">Trên đây là toàn bộ phần báo cáo của nhóm về Hệ thống tưới nước tự động. Nhóm em xin chân thành cảm ơn thầy và các bạn đã lắng nghe, rất mong nhận được câu hỏi và góp ý ạ!</aside>
+    </section>
+
+    <!-- ==================== SLIDE ẨN: HƯỚNG DẪN SỬ DỤNG (PHÍM H / ?help) ==================== -->
+    <section class="slide" data-hidden="true" data-transition="fade" data-title="Hướng dẫn phím tắt &amp; chèn ảnh">
+      <div class="slide-kicker">Hướng dẫn nhanh (Nhấn H hoặc ESC để quay lại slide đang trình chiếu)</div>
+      <h2>Phím tắt điều khiển &amp; Cách chèn ảnh thực tế</h2>
+      <div class="cols-2">
+        <div class="card">
+          <h3>⌨️ Bảng phím tắt trình chiếu</h3>
+          <table class="stbl">
+            <tbody>
+              <tr><td class="mono">→ / Space / Click phải</td><td>Tiến fragment hoặc sang slide tiếp</td></tr>
+              <tr><td class="mono">← / PageUp / Click trái</td><td>Lùi fragment hoặc về slide trước</td></tr>
+              <tr><td class="mono">F</td><td>Bật / tắt toàn màn hình (Fullscreen)</td></tr>
+              <tr><td class="mono">O</td><td>Chế độ tổng quan (chọn nhanh slide)</td></tr>
+              <tr><td class="mono">N</td><td>Bật / tắt ghi chú lời thoại gợi ý</td></tr>
+              <tr><td class="mono">T</td><td>Đổi nền Sáng / Tối (chống chói máy chiếu)</td></tr>
+              <tr><td class="mono">E</td><td>Bật / tắt chế độ sửa chữ trực tiếp</td></tr>
+              <tr><td class="mono">H</td><td>Mở / đóng trang hướng dẫn này</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card card-amber">
+          <h3>📷 2 cách chèn ảnh thực tế của nhóm</h3>
+          <ul>
+            <li><strong>Cách 1 (Trên máy trình chiếu):</strong> Bấm trực tiếp hoặc <strong>kéo thả</strong> ảnh/video vào khung nét đứt. Ảnh tự nén gọn và lưu vào IndexedDB trên trình duyệt máy đó.</li>
+            <li><strong>Cách 2 (Ai mở link online cũng thấy ảnh):</strong> Đặt tên file ảnh đúng như gợi ý trên từng ô (ví dụ <code>s2_nhom.jpg</code>, <code>s11_v1.jpg</code>, <code>s14_video.mp4</code>), chép vào thư mục <code>anh/</code> rồi kéo thả cả thư mục lên Netlify Drop!</li>
+            <li>Xem danh sách đầy đủ tên file trong <code>anh/HUONG_DAN_ANH.txt</code>.</li>
+          </ul>
+          <button class="sbtn sbtn-blue" id="btnCloseHelp" style="margin-top:14px;">← Quay lại bài thuyết trình</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- HUD & Modals -->
+    <div id="keyHint">Phím: ← → chuyển slide • F toàn màn hình • O tổng quan • N lời thoại • T nền tối • E sửa chữ • H hướng dẫn</div>
+    <div id="pageNum" class="mono">1 / 19</div>
+    <div id="notesBox"></div>
+
+    <div id="overviewModal">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2 style="color:#f8fafc;margin:0;font-size:44px;">⊞ Tổng quan 19 Slide (Bấm để nhảy tới)</h2>
+        <button class="sbtn" id="btnCloseOverview">✕ Đóng (O / ESC)</button>
+      </div>
+      <div id="overviewGrid"></div>
+    </div>
+
+    <div id="photoModal">
+      <div class="modal-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+          <h2 style="margin:0;font-size:40px;">🖼 Quản lý ảnh &amp; video thực tế</h2>
+          <button class="sbtn" id="btnClosePhotoMgr">✕ Đóng</button>
+        </div>
+        <p class="sub-text" style="margin-bottom:18px;">Đã có <strong id="mgrFilledCount">0</strong> / <strong id="mgrTotalCount">19</strong> ô ảnh. Ảnh tải lên từ trình duyệt lưu trong IndexedDB máy này; muốn chia sẻ online, chép file đúng tên vào thư mục <code>anh/</code> rồi deploy lại.</p>
+        <div id="photoMgrList" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:22px;"></div>
+        <div style="display:flex;gap:14px;justify-content:flex-end;">
+          <button class="sbtn" id="btnClearAllPhotos" style="border-color:var(--red);color:var(--red);">🗑 Xóa tất cả ảnh đã tải</button>
+        </div>
+      </div>
+    </div>
+
+    <input type="file" id="filePicker" style="display:none;" />
+    <div id="toast"></div>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    const SLIDE_STORE_KEY = "cdio_tuoi_nuoc_slides_v1";
+    const APP_STORE_KEY = "cdio_tuoi_nuoc_state_v1";
+    const IDB_NAME = "cdio_tuoi_nuoc_slides";
+    const IDB_STORE = "photos";
+    const G_ACC = 9.81;
+
+    // ==================== 1. STAGE FIT (1920x1080) ====================
+    const stage = document.getElementById("stage");
+    function fitStage() {
+      const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+      stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
+    }
+    window.addEventListener("resize", fitStage);
+    fitStage();
+
+    // ==================== 2. TOAST & THEME ====================
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+    }
+
+    function loadSlideStore() {
+      try { return JSON.parse(localStorage.getItem(SLIDE_STORE_KEY) || "{}"); } catch (e) { return {}; }
+    }
+    const slideStore = loadSlideStore();
+    function saveSlideStore() {
+      try { localStorage.setItem(SLIDE_STORE_KEY, JSON.stringify(slideStore)); } catch (e) {}
+    }
+
+    function applyTheme() {
+      const dark = slideStore.theme === "dark";
+      document.documentElement.classList.toggle("dark", dark);
+      document.getElementById("btnToggleTheme").textContent = dark ? "☀️ Sáng (T)" : "🌙 Nền (T)";
+    }
+    function toggleTheme() {
+      slideStore.theme = slideStore.theme === "dark" ? "light" : "dark";
+      applyTheme();
+      saveSlideStore();
+      onEnterSlide(currentIdx);
+    }
+
+    function getCanvasPalette() {
+      const dark = document.documentElement.classList.contains("dark");
+      return {
+        bg: dark ? "#0f172a" : "#ffffff",
+        text: dark ? "#f8fafc" : "#0f172a",
+        muted: dark ? "#94a3b8" : "#475569",
+        grid: dark ? "rgba(148,163,184,0.22)" : "rgba(100,116,139,0.2)"
+      };
+    }
+
+    // ==================== 3. IMPORT SHARED DATA FROM WEB APP ====================
+    const DEFAULT_TEAM = [
+      { name: "Thành viên 1 (Nhóm trưởng)", role: "Điều phối tiến độ, thiết kế đường ống & chuẩn bị demo", pct: 100 },
+      { name: "Thành viên 2 (Thư ký)", role: "Biên bản họp, tổng hợp ảnh CDIO & thiết kế Slide", pct: 100 },
+      { name: "Thành viên 3", role: "Đấu mạch Arduino, Relay, Diode, hiệu chuẩn v1.2 & DHT11", pct: 100 },
+      { name: "Thành viên 4", role: "Lắp can 5L, phao chống cạn, hộp chống nước & 3 chậu", pct: 100 },
+      { name: "Thành viên 5", role: "Đo lưu lượng Torricelli, số liệu V1 vs V2 & biểu đồ", pct: 100 },
+      { name: "Thành viên 6", role: "Mua vật tư, kiểm tra an toàn & quay video demo", pct: 100 }
+    ];
+    const DEFAULT_FLOW = [
+      { h: 0.25, trials: [[200, 7.8], [200, 8.1], [200, 7.9]] },
+      { h: 0.50, trials: [[300, 8.4], [300, 8.6], [300, 8.3]] },
+      { h: 0.80, trials: [[400, 8.8], [400, 9.0], [400, 8.7]] },
+      { h: 1.00, trials: [[500, 9.7], [500, 9.9], [500, 9.6]] }
+    ];
+    const DEFAULT_V12 = [
+      { key: "water", v1: 1450, v2: 920 },
+      { key: "over", v1: 79, v2: 63 },
+      { key: "cycles", v1: 4, v2: 11 }
+    ];
+
+    let sharedData = { team: DEFAULT_TEAM, labFlow: DEFAULT_FLOW, labV12: DEFAULT_V12, labPipeD: 6 };
+    try {
+      const rawApp = localStorage.getItem(APP_STORE_KEY);
+      if (rawApp) {
+        const parsed = JSON.parse(rawApp);
+        if (Array.isArray(parsed.team) && parsed.team.length) sharedData.team = parsed.team;
+        if (Array.isArray(parsed.labFlow) && parsed.labFlow.length) sharedData.labFlow = parsed.labFlow;
+        if (Array.isArray(parsed.labV12) && parsed.labV12.length) sharedData.labV12 = parsed.labV12;
+        if (parsed.labPipeD) sharedData.labPipeD = parsed.labPipeD;
+      }
+    } catch (e) {}
+
+    // Render Slide 2 team table
+    function renderTeamSlide() {
+      const tbody = document.getElementById("s2TeamBody");
+      tbody.innerHTML = sharedData.team.map((m, i) => `
+        <tr>
+          <td class="mono" style="font-weight:700;">${i + 1}</td>
+          <td><span data-edit="team_n_${i}">${m.name}</span></td>
+          <td><span data-edit="team_r_${i}">${m.role}</span></td>
+          <td class="mono" style="font-weight:800;color:var(--green);">
+            <span class="pct-bar-bg"><span class="pct-bar-fill" data-target-pct="${m.pct}"></span></span>
+            <span data-edit="team_p_${i}">${m.pct}%</span>
+          </td>
+        </tr>`).join("");
+    }
+
+    // Compute & render Slide 15 Flow table
+    function computeFlowMetrics() {
+      const dM = (sharedData.labPipeD || 6) * 1e-3;
+      const A = Math.PI * dM * dM / 4;
+      return sharedData.labFlow.map(row => {
+        const qs = row.trials.map(p => (p[0] > 0 && p[1] > 0) ? p[0] / p[1] : 0).filter(q => q > 0);
+        const qMean = qs.length ? qs.reduce((a, b) => a + b, 0) / qs.length : 0;
+        const vReal = (qMean * 1e-6) / A;
+        const vTorr = Math.sqrt(2 * G_ACC * row.h);
+        const qTorr = A * vTorr * 1e6;
+        const k = vTorr > 0 ? (vReal / vTorr) * 100 : 0;
+        return { h: row.h, qMean, qTorr, vReal, vTorr, k };
+      });
+    }
+    const flowMetrics = computeFlowMetrics();
+    document.getElementById("s15FlowBody").innerHTML = flowMetrics.map(r => `
+      <tr>
+        <td class="mono" style="font-weight:700;">${r.h.toFixed(2)} m</td>
+        <td class="mono" style="color:var(--blue);font-weight:700;">${r.qMean.toFixed(1)}</td>
+        <td class="mono">${r.vReal.toFixed(2)} m/s</td>
+        <td class="mono">${r.vTorr.toFixed(2)} m/s</td>
+        <td class="mono" style="color:var(--green);font-weight:800;">${r.k.toFixed(1)}%</td>
+      </tr>`).join("");
+
+    // ==================== 4. EDIT MODE (KEY E) ====================
+    renderTeamSlide();
+    function restoreEditableTexts() {
+      const edits = slideStore.edits || {};
+      document.querySelectorAll("[data-edit]").forEach(el => {
+        const k = el.dataset.edit;
+        if (edits[k] !== undefined) el.textContent = edits[k];
+      });
+    }
+    restoreEditableTexts();
+
+    let editMode = false;
+    function toggleEditMode() {
+      editMode = !editMode;
+      document.body.classList.toggle("edit-mode", editMode);
+      document.querySelectorAll("[data-edit]").forEach(el => {
+        el.contentEditable = editMode ? "true" : "false";
+      });
+      showToast(editMode ? "✏️ Bật chế độ sửa chữ (nhấn E để tắt)" : "✅ Đã lưu nội dung đã sửa");
+    }
+    document.addEventListener("input", e => {
+      const el = e.target.closest("[data-edit]");
+      if (!el) return;
+      if (!slideStore.edits) slideStore.edits = {};
+      slideStore.edits[el.dataset.edit] = el.textContent;
+      saveSlideStore();
+    });
+
+    // ==================== 5. INDEXEDDB PHOTO & VIDEO SLOTS ====================
+    let idb = null;
+    function openIdb() {
+      return new Promise(resolve => {
+        if (!window.indexedDB) return resolve(null);
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+        };
+        req.onsuccess = () => { idb = req.result; resolve(idb); };
+        req.onerror = () => resolve(null);
+      });
+    }
+    function idbGet(key) {
+      return new Promise(resolve => {
+        if (!idb) return resolve(null);
+        const tx = idb.transaction(IDB_STORE, "readonly");
+        const req = tx.objectStore(IDB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    }
+    function idbSet(key, val) {
+      return new Promise(resolve => {
+        if (!idb) return resolve(false);
+        const tx = idb.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).put(val, key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+    }
+    function idbDelete(key) {
+      return new Promise(resolve => {
+        if (!idb) return resolve(false);
+        const tx = idb.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).delete(key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+    }
+    function idbClear() {
+      return new Promise(resolve => {
+        if (!idb) return resolve(false);
+        const tx = idb.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).clear();
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+    }
+
+    const photoFigures = Array.from(document.querySelectorAll("figure.photo"));
+    const mediaStatus = {}; // slot -> true/false
+    let activePickerSlot = null;
+    const filePicker = document.getElementById("filePicker");
+
+    function updatePhotoCounter() {
+      const filled = Object.values(mediaStatus).filter(Boolean).length;
+      const total = photoFigures.length;
+      document.getElementById("photoCountSpan").textContent = `${filled}/${total}`;
+      document.getElementById("mgrFilledCount").textContent = filled;
+      document.getElementById("mgrTotalCount").textContent = total;
+    }
+
+    function renderEmptySlot(fig) {
+      const slot = fig.dataset.slot;
+      const label = fig.dataset.label || slot;
+      const ext = slot === "s14_video" ? "mp4 / jpg" : "jpg";
+      fig.classList.remove("has-media");
+      fig.innerHTML = `<div class="photo-placeholder">
+        <div class="ph-icon">${slot === "s14_video" ? "🎬" : "📷"}</div>
+        <div class="ph-label">Bấm để chèn: ${label}</div>
+        <div class="ph-file">Hoặc kéo thả vào đây • File online: anh/${slot}.${ext}</div>
+      </div>`;
+      mediaStatus[slot] = false;
+      updatePhotoCounter();
+    }
+
+    function renderMediaSlot(fig, url, isVideo) {
+      const slot = fig.dataset.slot;
+      const label = fig.dataset.label || slot;
+      fig.classList.add("has-media");
+      const mediaHtml = isVideo
+        ? `<video src="${url}" controls muted loop playsinline></video>`
+        : `<img src="${url}" alt="${label}"/>`;
+      fig.innerHTML = `${mediaHtml}
+        <figcaption>${label}</figcaption>
+        <div class="photo-actions">
+          <button class="photo-btn" data-ph-change="${slot}">🔄 Đổi</button>
+          <button class="photo-btn del" data-ph-del="${slot}">🗑 Xóa</button>
+        </div>`;
+      mediaStatus[slot] = true;
+      updatePhotoCounter();
+    }
+
+    function tryLocalFolderImage(fig) {
+      const slot = fig.dataset.slot;
+      const img = new Image();
+      img.onload = () => renderMediaSlot(fig, `anh/${slot}.jpg`, false);
+      img.onerror = () => renderEmptySlot(fig);
+      img.src = `anh/${slot}.jpg`;
+    }
+
+    async function loadAllPhotos() {
+      await openIdb();
+      for (const fig of photoFigures) {
+        const slot = fig.dataset.slot;
+        const stored = await idbGet(slot);
+        if (stored && stored.blob) {
+          const url = URL.createObjectURL(stored.blob);
+          renderMediaSlot(fig, url, !!stored.isVideo);
+        } else {
+          tryLocalFolderImage(fig);
+        }
+      }
+    }
+
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          const maxSide = 1600;
+          let w = img.width, h = img.height;
+          if (w > maxSide || h > maxSide) {
+            if (w >= h) { h = Math.round(h * maxSide / w); w = maxSide; }
+            else { w = Math.round(w * maxSide / h); h = maxSide; }
+          }
+          const c = document.createElement("canvas");
+          c.width = w; c.height = h;
+          c.getContext("2d").drawImage(img, 0, 0, w, h);
+          URL.revokeObjectURL(url);
+          c.toBlob(blob => resolve(blob || file), "image/jpeg", 0.85);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(); };
+        img.src = url;
+      });
+    }
+
+    async function handleFileForSlot(slot, file) {
+      if (!file) return;
+      const fig = photoFigures.find(f => f.dataset.slot === slot);
+      if (!fig) return;
+      const isVideo = file.type.startsWith("video/");
+      let blobToStore = file;
+      if (!isVideo && file.type.startsWith("image/")) {
+        try { blobToStore = await compressImage(file); } catch (e) {}
+      }
+      await idbSet(slot, { blob: blobToStore, isVideo });
+      renderMediaSlot(fig, URL.createObjectURL(blobToStore), isVideo);
+      showToast(`✅ Đã chèn ${isVideo ? "video" : "ảnh"} vào ô ${slot}`);
+    }
+
+    function openPickerFor(slot) {
+      const fig = photoFigures.find(f => f.dataset.slot === slot);
+      activePickerSlot = slot;
+      filePicker.accept = (fig && fig.dataset.accept) ? fig.dataset.accept : "image/*";
+      filePicker.value = "";
+      filePicker.click();
+    }
+
+    filePicker.addEventListener("change", () => {
+      if (activePickerSlot && filePicker.files[0]) {
+        handleFileForSlot(activePickerSlot, filePicker.files[0]);
+      }
+    });
+
+    photoFigures.forEach(fig => {
+      const slot = fig.dataset.slot;
+      fig.addEventListener("click", async e => {
+        e.stopPropagation();
+        const delBtn = e.target.closest("[data-ph-del]");
+        if (delBtn) {
+          await idbDelete(slot);
+          renderEmptySlot(fig);
+          showToast(`🗑 Đã xóa ảnh ô ${slot}`);
+          return;
+        }
+        const chgBtn = e.target.closest("[data-ph-change]");
+        if (chgBtn || !fig.classList.contains("has-media")) {
+          openPickerFor(slot);
+        }
+      });
+      fig.addEventListener("dragover", e => { e.preventDefault(); e.stopPropagation(); fig.classList.add("dragover"); });
+      fig.addEventListener("dragleave", () => fig.classList.remove("dragover"));
+      fig.addEventListener("drop", e => {
+        e.preventDefault(); e.stopPropagation();
+        fig.classList.remove("dragover");
+        const file = e.dataTransfer && e.dataTransfer.files[0];
+        if (file) handleFileForSlot(slot, file);
+      });
+    });
+
+    // Photo Manager Modal
+    function openPhotoManager() {
+      const list = document.getElementById("photoMgrList");
+      list.innerHTML = photoFigures.map(fig => {
+        const s = fig.dataset.slot;
+        const ok = !!mediaStatus[s];
+        return `<div class="card" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <div class="mono" style="font-size:20px;font-weight:800;color:${ok ? "var(--green)" : "var(--muted)"};">${ok ? "✅" : "⬜"} ${s}</div>
+            <div style="font-size:20px;color:var(--muted);">${fig.dataset.label}</div>
+          </div>
+          <button class="sbtn" style="padding:6px 14px;font-size:20px;" data-mgr-pick="${s}">Chọn</button>
+        </div>`;
+      }).join("");
+      document.getElementById("photoModal").classList.add("open");
+    }
+    document.getElementById("photoMgrList").addEventListener("click", e => {
+      const btn = e.target.closest("[data-mgr-pick]");
+      if (btn) openPickerFor(btn.dataset.mgrPick);
+    });
+    document.getElementById("btnOpenPhotoMgr").addEventListener("click", e => { e.stopPropagation(); openPhotoManager(); });
+    document.getElementById("btnClosePhotoMgr").addEventListener("click", () => document.getElementById("photoModal").classList.remove("open"));
+    document.getElementById("btnClearAllPhotos").addEventListener("click", async () => {
+      if (!confirm("Xóa toàn bộ ảnh đã tải lên trình duyệt này?")) return;
+      await idbClear();
+      photoFigures.forEach(renderEmptySlot);
+      openPhotoManager();
+      showToast("🗑 Đã xóa toàn bộ ảnh đã tải!");
+    });
+
+    // ==================== 6. MÔ HÌNH ĐỘNG & BIỂU ĐỒ CANVAS ====================
+    let activeRafs = [];
+    function stopAllSlideAnims() {
+      activeRafs.forEach(id => cancelAnimationFrame(id));
+      activeRafs = [];
+      s14Playing = false;
+    }
+
+    // Slide 4: Torricelli slider
+    function updateSlide4() {
+      const h = parseFloat(document.getElementById("s4RangeH").value);
+      const v = Math.sqrt(2 * G_ACC * h);
+      const A = Math.PI * 0.006 * 0.006 / 4;
+      const qMl = A * v * 1e6;
+      document.getElementById("s4HVal").textContent = h.toFixed(2) + " m";
+      document.getElementById("s4CalcOut").textContent = `v = ${v.toFixed(2)} m/s • Q (d=6mm) = ${qMl.toFixed(1)} ml/s`;
+      document.getElementById("s4HText").textContent = `h = ${h.toFixed(2)} m`;
+      document.getElementById("s4JetLabel").textContent = `v = ${v.toFixed(2)} m/s`;
+
+      const waterH = 70 + ((h - 0.2) / 1.3) * 340;
+      const waterY = 536 - waterH;
+      const wr = document.getElementById("s4WaterRect");
+      wr.setAttribute("y", waterY.toFixed(0));
+      wr.setAttribute("height", waterH.toFixed(0));
+      document.getElementById("s4HLine").setAttribute("y1", waterY.toFixed(0));
+
+      const reach = 380 + (v / 5.5) * 310;
+      document.getElementById("s4JetPath").setAttribute("d", `M 308 510 Q ${((308 + reach) / 2).toFixed(0)} 510 ${reach.toFixed(0)} 598`);
+    }
+    document.getElementById("s4RangeH").addEventListener("input", e => { e.stopPropagation(); updateSlide4(); });
+    document.getElementById("s4RangeH").addEventListener("click", e => e.stopPropagation());
+
+    // Slide 6: Vapor Temperature slider
+    function updateSlide6() {
+      const T = parseFloat(document.getElementById("s6RangeT").value);
+      const mult = 1 + 0.06 * (T - 25);
+      const dur = Math.max(0.75, 2.4 / mult);
+      const thresh = T > 32 ? "40% (bù nhiệt +5%)" : "35%";
+      document.getElementById("s6TempVal").textContent = `${T} °C`;
+      document.getElementById("s6SunTxt").textContent = `${T}°C`;
+      document.getElementById("s6EvapOut").textContent = `Tốc độ bay hơi: ${mult.toFixed(2)}× • Ngưỡng bật V2: ${thresh}`;
+      document.getElementById("s6VaporGroup").style.setProperty("--vspeed", dur.toFixed(2) + "s");
+    }
+    document.getElementById("s6RangeT").addEventListener("input", e => { e.stopPropagation(); updateSlide6(); });
+    document.getElementById("s6RangeT").addEventListener("click", e => e.stopPropagation());
+
+    // Slide 12: Progressive V1 overshoot Canvas chart
+    function animateSlide12() {
+      const canvas = document.getElementById("s12Canvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      const pts = [];
+      for (let i = 0; i <= 120; i++) {
+        let m = 55 - i * 0.65;
+        if (i > 30 && i <= 48) m = 35 + (i - 30) * 1.4;
+        else if (i > 48 && i <= 62) m = 60 + Math.sin(((i - 48) / 14) * Math.PI * 0.5) * 20;
+        else if (i > 62) m = 80 - (i - 62) * 0.55;
+        pts.push(Math.max(25, Math.min(86, m)));
+      }
+      const start = performance.now();
+      const dur = 1100;
+      function frame(now) {
+        const prog = Math.min(1, (now - start) / dur);
+        const pal = getCanvasPalette();
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+        const pad = { l: 82, r: 30, t: 38, b: 64 };
+        const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+        const sx = i => pad.l + (i / 120) * cw;
+        const sy = v => pad.t + ch - (v / 100) * ch;
+
+        ctx.strokeStyle = pal.grid; ctx.lineWidth = 2;
+        for (let v = 20; v <= 100; v += 20) {
+          ctx.beginPath(); ctx.moveTo(pad.l, sy(v)); ctx.lineTo(W - pad.r, sy(v)); ctx.stroke();
+          ctx.fillStyle = pal.muted; ctx.font = "bold 22px Consolas, monospace"; ctx.textAlign = "right";
+          ctx.fillText(v + "%", pad.l - 12, sy(v) + 7);
+        }
+        // Overshoot danger zone above 60%
+        ctx.fillStyle = "rgba(220,38,38,0.12)";
+        ctx.fillRect(pad.l, sy(85), cw, sy(60) - sy(85));
+        ctx.strokeStyle = "#0284c7"; ctx.lineWidth = 3; ctx.setLineDash([10, 8]);
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(60)); ctx.lineTo(W - pad.r, sy(60)); ctx.stroke();
+        ctx.strokeStyle = "#d97706";
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(35)); ctx.lineTo(W - pad.r, sy(35)); ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = "#dc2626"; ctx.font = "bold 22px Segoe UI, sans-serif"; ctx.textAlign = "left";
+        ctx.fillText("Vùng tưới lố (Overshoot ~80%!)", pad.l + 18, sy(78));
+        ctx.fillStyle = "#0284c7"; ctx.fillText("Ngưỡng tắt 60%", W - 210, sy(60) - 10);
+
+        const maxI = Math.floor(prog * 120);
+        ctx.beginPath();
+        for (let i = 0; i <= maxI; i++) {
+          if (i === 0) ctx.moveTo(sx(i), sy(pts[i])); else ctx.lineTo(sx(i), sy(pts[i]));
+        }
+        ctx.strokeStyle = "#dc2626"; ctx.lineWidth = 6; ctx.stroke();
+
+        ctx.fillStyle = pal.muted; ctx.font = "bold 22px Segoe UI, sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("Thời gian (Bơm liên tục V1 bị trễ thấm)", pad.l + cw / 2, H - 16);
+        if (prog < 1) activeRafs.push(requestAnimationFrame(frame));
+      }
+      activeRafs.push(requestAnimationFrame(frame));
+    }
+
+    // Slide 14: 24h Interactive Demo Canvas
+    function runSim24h(ver) {
+      const isV1 = ver === "v1";
+      let moist = 52, pool = 0, pump = false, waterMl = 0, peak = 52;
+      const trace = [];
+      for (let m = 0; m < 1440; m++) {
+        const T = 30 + 5 * Math.sin(((m - 480) / 1440) * 2 * Math.PI);
+        const effOn = (!isV1 && T > 32) ? 40 : 35;
+        const kDry = 0.085 * (1 + 0.06 * (T - 25)) * (1 - 60 / 150);
+        moist = Math.max(0, moist - kDry);
+        if (!pump && moist < effOn) pump = true;
+        else if (pump && moist >= 60) pump = false;
+        if (pump) {
+          const duty = isV1 ? 1.0 : 3 / 13;
+          const addMl = (100000 / 60 / 3) * duty;
+          waterMl += addMl * 3;
+          const addPct = (addMl / 450) * 100;
+          moist += addPct * (isV1 ? 0.30 : 0.90);
+          pool += addPct * (isV1 ? 0.70 : 0.10);
+        }
+        const soak = pool * 0.33;
+        moist = Math.min(100, moist + soak);
+        pool = Math.max(0, pool - soak);
+        if (moist > peak) peak = moist;
+        trace.push({ m, T, moist, pump, tankPct: Math.max(8, 100 - (waterMl / 5000) * 100) });
+      }
+      return { trace, waterL: waterMl / 1000, peak };
+    }
+    const s14Data = { v1: runSim24h("v1"), v2: runSim24h("v2") };
+    let s14Ver = "v2", s14Min = 0, s14Playing = false, s14Drop = 0;
+
+    function drawSlide14() {
+      const canvas = document.getElementById("s14Canvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      const pal = getCanvasPalette();
+      const d = s14Data[s14Ver];
+      const snap = d.trace[Math.min(1439, Math.floor(s14Min))];
+      const hh = String(Math.floor(snap.m / 60)).padStart(2, "0");
+      const mm = String(snap.m % 60).padStart(2, "0");
+      document.getElementById("s14Clock").textContent = `${hh}:${mm} • ${snap.T.toFixed(1)}°C`;
+      document.getElementById("s14Stats").innerHTML =
+        `<span>Nước 24h (${s14Ver.toUpperCase()}): <strong style="color:var(--blue)">${d.waterL.toFixed(2)} L</strong></span>` +
+        `<span>Đỉnh ẩm: <strong style="color:${d.peak > 68 ? "var(--red)" : "var(--green)"}">${d.peak.toFixed(1)}%</strong></span>`;
+
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+
+      // Table
+      ctx.fillStyle = "#b45309"; ctx.fillRect(24, 445, W - 48, 22);
+
+      // Tank
+      const tx = 44, ty = 145, tw = 195, th = 298;
+      ctx.fillStyle = "rgba(148,163,184,0.12)"; ctx.strokeStyle = pal.muted; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.roundRect(tx, ty, tw, th, 14); ctx.fill(); ctx.stroke();
+      const wh = Math.max(24, (snap.tankPct / 100) * (th - 24));
+      ctx.fillStyle = "rgba(2,132,199,0.34)";
+      ctx.fillRect(tx + 4, ty + th - wh - 4, tw - 8, wh);
+      ctx.fillStyle = pal.text; ctx.font = "bold 22px Segoe UI, sans-serif"; ctx.textAlign = "left";
+      ctx.fillText(`CAN 5L (${snap.tankPct.toFixed(0)}%)`, tx + 14, ty + 34);
+
+      // Pump
+      const px = tx + tw - 84, py = ty + th - 68;
+      ctx.fillStyle = snap.pump ? "#10b981" : "#f59e0b";
+      ctx.strokeStyle = "#78350f"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(px, py, 72, 54, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.font = "bold 22px Segoe UI, sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(snap.pump ? "ON" : "OFF", px + 36, py + 35);
+
+      // Pipe
+      ctx.strokeStyle = snap.pump ? "#0ea5e9" : "#64748b"; ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.moveTo(px + 36, py); ctx.lineTo(px + 36, 75); ctx.lineTo(380, 75); ctx.lineTo(380, 175); ctx.lineTo(800, 175); ctx.stroke();
+
+      // 3 Pots
+      [380, 590, 800].forEach((cx, i) => {
+        ctx.strokeStyle = snap.pump ? "#0ea5e9" : "#64748b"; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(cx, 175); ctx.lineTo(cx, 250); ctx.stroke();
+        if (snap.pump) {
+          ctx.fillStyle = "#0284c7";
+          for (let k = 0; k < 2; k++) {
+            const dy = 258 + ((s14Drop + k * 28) % 52);
+            ctx.beginPath(); ctx.arc(cx, dy, 6, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        ctx.fillStyle = "#d97706"; ctx.strokeStyle = "#78350f"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(cx - 64, 325); ctx.lineTo(cx + 64, 325); ctx.lineTo(cx + 48, 443); ctx.lineTo(cx - 48, 443); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        const w = Math.min(1, snap.moist / 80);
+        ctx.fillStyle = `rgb(${Math.round(180 - w * 110)},${Math.round(130 - w * 85)},${Math.round(80 - w * 50)})`;
+        ctx.fillRect(cx - 58, 325, 116, 20);
+        ctx.fillStyle = "#16a34a";
+        ctx.beginPath(); ctx.ellipse(cx - 18, 304, 22, 10, -0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(cx + 18, 304, 22, 10, 0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.font = "bold 22px Consolas, monospace";
+        ctx.fillText(i === 0 ? `${snap.moist.toFixed(0)}%` : `Chậu ${i + 1}`, cx, 396);
+      });
+
+      // LCD
+      ctx.fillStyle = "#14532d"; ctx.strokeStyle = "#334155"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.roundRect(540, 22, 390, 96, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#bbf7d0"; ctx.font = "bold 26px Consolas, monospace"; ctx.textAlign = "left";
+      ctx.fillText(`Am:${snap.moist.toFixed(0)}%  T:${snap.T.toFixed(1)}C`, 562, 60);
+      ctx.fillText(`Bom:${snap.pump ? "ON " : "OFF"} (${s14Ver.toUpperCase()}) ${hh}:${mm}`, 562, 98);
+    }
+
+    function loopSlide14() {
+      if (!s14Playing) return;
+      s14Min = (s14Min + 8) % 1440;
+      s14Drop = (s14Drop + 4) % 56;
+      drawSlide14();
+      activeRafs.push(requestAnimationFrame(loopSlide14));
+    }
+
+    document.getElementById("s14Play").addEventListener("click", e => { e.stopPropagation(); if (!s14Playing) { s14Playing = true; loopSlide14(); } });
+    document.getElementById("s14Pause").addEventListener("click", e => { e.stopPropagation(); s14Playing = false; });
+    document.getElementById("s14Reset").addEventListener("click", e => { e.stopPropagation(); s14Playing = false; s14Min = 0; drawSlide14(); });
+    document.getElementById("s14V1").addEventListener("click", e => {
+      e.stopPropagation(); s14Ver = "v1";
+      document.getElementById("s14V1").classList.add("active");
+      document.getElementById("s14V2").classList.remove("active");
+      drawSlide14();
+    });
+    document.getElementById("s14V2").addEventListener("click", e => {
+      e.stopPropagation(); s14Ver = "v2";
+      document.getElementById("s14V2").classList.add("active");
+      document.getElementById("s14V1").classList.remove("active");
+      drawSlide14();
+    });
+
+    // Slide 15: Progressive Q theoretical vs Q measured chart
+    function animateSlide15() {
+      const canvas = document.getElementById("s15Canvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      const maxQ = Math.max(...flowMetrics.map(r => r.qTorr), 100) * 1.15;
+      const start = performance.now();
+      function frame(now) {
+        const prog = Math.min(1, (now - start) / 900);
+        const pal = getCanvasPalette();
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+        const pad = { l: 82, r: 58, t: 46, b: 56 };
+        const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+        const sx = i => pad.l + (i / (flowMetrics.length - 1)) * cw;
+        const sy = q => pad.t + ch - (q / maxQ) * ch;
+
+        ctx.strokeStyle = pal.grid; ctx.lineWidth = 2;
+        for (let i = 0; i <= 4; i++) {
+          const y = pad.t + (ch / 4) * i;
+          ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+          ctx.fillStyle = pal.muted; ctx.font = "bold 22px Consolas, monospace"; ctx.textAlign = "right";
+          ctx.fillText((maxQ * (1 - i / 4)).toFixed(0), pad.l - 10, y + 7);
+        }
+
+        function drawCurve(vals, color, dashed) {
+          ctx.beginPath();
+          const last = (vals.length - 1) * prog;
+          for (let i = 0; i < vals.length; i++) {
+            if (i === 0) ctx.moveTo(sx(0), sy(vals[0]));
+            else if (i <= last) ctx.lineTo(sx(i), sy(vals[i]));
+            else if (i - 1 < last) {
+              const f = last - (i - 1);
+              ctx.lineTo(sx(i - 1 + f), sy(vals[i - 1] + (vals[i] - vals[i - 1]) * f));
+            }
+          }
+          ctx.strokeStyle = color; ctx.lineWidth = 5;
+          if (dashed) ctx.setLineDash([12, 8]);
+          ctx.stroke(); ctx.setLineDash([]);
+        }
+        drawCurve(flowMetrics.map(r => r.qTorr), "#0284c7", true);
+        drawCurve(flowMetrics.map(r => r.qMean), "#059669", false);
+
+        flowMetrics.forEach((r, i) => {
+          ctx.fillStyle = pal.muted; ctx.font = "bold 22px Consolas, monospace"; ctx.textAlign = "center";
+          ctx.fillText(r.h.toFixed(2) + "m", sx(i), H - 16);
+        });
+        ctx.textAlign = "left"; ctx.font = "bold 22px Segoe UI, sans-serif";
+        ctx.fillStyle = "#0284c7"; ctx.fillText("┄┄ Q lý thuyết Torricelli (ml/s)", pad.l + 10, 30);
+        ctx.fillStyle = "#059669"; ctx.fillText("━━ Q đo thực tế (ml/s)", pad.l + 430, 30);
+
+        if (prog < 1) activeRafs.push(requestAnimationFrame(frame));
+      }
+      activeRafs.push(requestAnimationFrame(frame));
+    }
+
+    // Slide 16: Animated bar chart V1 vs V2 + count-up % saved
+    function animateSlide16() {
+      const wRow = sharedData.labV12[0] || { v1: 1450, v2: 920 };
+      const oRow = sharedData.labV12[1] || { v1: 79, v2: 63 };
+      const savePct = wRow.v1 > 0 ? ((wRow.v1 - wRow.v2) / wRow.v1) * 100 : 36.6;
+      document.getElementById("s16WaterSub").textContent = `${wRow.v1} ml → ${wRow.v2} ml / 24h`;
+      document.getElementById("s16OverSub").textContent = `${oRow.v1}% → ${oRow.v2}%`;
+
+      const canvas = document.getElementById("s16Canvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      const start = performance.now();
+      const dur = 950;
+      function frame(now) {
+        const t = Math.min(1, (now - start) / dur);
+        const ease = 1 - Math.pow(1 - t, 3);
+        document.getElementById("s16SavePct").textContent = (savePct * ease).toFixed(1) + "%";
+
+        const pal = getCanvasPalette();
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+        const pad = { l: 70, r: 30, t: 62, b: 74 };
+        const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+
+        const groups = [
+          { label: "Lượng nước 24h (×10 ml)", v1: wRow.v1 / 10, v2: wRow.v2 / 10, t1: wRow.v1 + " ml", t2: wRow.v2 + " ml" },
+          { label: "Độ ẩm đỉnh Overshoot (%)", v1: oRow.v1, v2: oRow.v2, t1: oRow.v1 + "%", t2: oRow.v2 + "%" }
+        ];
+        const maxV = Math.max(100, ...groups.flatMap(g => [g.v1, g.v2])) * 1.18;
+
+        ctx.strokeStyle = pal.grid; ctx.lineWidth = 2;
+        for (let i = 0; i <= 4; i++) {
+          const y = pad.t + (ch / 4) * i;
+          ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+        }
+        const slotW = cw / 2;
+        const barW = 110;
+        groups.forEach((g, idx) => {
+          const cx = pad.l + slotW * idx + slotW / 2;
+          const h1 = (g.v1 / maxV) * ch * ease;
+          const h2 = (g.v2 / maxV) * ch * ease;
+          ctx.fillStyle = "#f59e0b";
+          ctx.fillRect(cx - barW - 14, pad.t + ch - h1, barW, h1);
+          ctx.fillStyle = "#059669";
+          ctx.fillRect(cx + 14, pad.t + ch - h2, barW, h2);
+
+          ctx.fillStyle = pal.text; ctx.font = "bold 24px Consolas, monospace"; ctx.textAlign = "center";
+          ctx.fillText(g.t1, cx - barW / 2 - 14, pad.t + ch - h1 - 12);
+          ctx.fillText(g.t2, cx + barW / 2 + 14, pad.t + ch - h2 - 12);
+          ctx.fillStyle = pal.muted; ctx.font = "bold 24px Segoe UI, sans-serif";
+          ctx.fillText(g.label, cx, H - 22);
+        });
+        ctx.textAlign = "left"; ctx.font = "bold 24px Segoe UI, sans-serif";
+        ctx.fillStyle = "#f59e0b"; ctx.fillText("■ Version 1 (Liên tục)", pad.l + 10, 38);
+        ctx.fillStyle = "#059669"; ctx.fillText("■ Version 2 (Tưới xung)", pad.l + 360, 38);
+
+        if (t < 1) activeRafs.push(requestAnimationFrame(frame));
+      }
+      activeRafs.push(requestAnimationFrame(frame));
+    }
+
+    // ==================== 7. ĐIỀU HƯỚNG SLIDE, FRAGMENT & PHÍM TẮT ====================
+    const allSlides = Array.from(document.querySelectorAll("section.slide"));
+    const mainSlides = allSlides.filter(s => s.dataset.hidden !== "true");
+    const helpSlide = allSlides.find(s => s.dataset.hidden === "true");
+    let currentIdx = 0;
+    let showingHelp = false;
+
+    function updateNotesBox() {
+      const s = showingHelp ? helpSlide : mainSlides[currentIdx];
+      const aside = s ? s.querySelector("aside.notes") : null;
+      document.getElementById("notesBox").innerHTML = aside
+        ? `<strong>🎤 Gợi ý lời thoại (Slide ${currentIdx + 1}):</strong> ${aside.textContent}`
+        : "Không có ghi chú cho trang này.";
+    }
+
+    function onEnterSlide(idx) {
+      stopAllSlideAnims();
+      // Slide 2: animate member % bars
+      if (idx === 1) {
+        document.querySelectorAll(".pct-bar-fill").forEach(el => {
+          el.style.width = "0%";
+          requestAnimationFrame(() => { el.style.width = (el.dataset.targetPct || 100) + "%"; });
+        });
+      }
+      if (idx === 3) updateSlide4();
+      if (idx === 5) updateSlide6();
+      if (idx === 11) animateSlide12();
+      if (idx === 13) drawSlide14();
+      if (idx === 14) animateSlide15();
+      if (idx === 15) animateSlide16();
+    }
+
+    function goTo(idx, revealAllFrags) {
+      showingHelp = false;
+      if (helpSlide) helpSlide.classList.remove("active");
+      currentIdx = Math.max(0, Math.min(mainSlides.length - 1, idx));
+
+      mainSlides.forEach((s, i) => {
+        s.classList.remove("active", "past", "future");
+        if (i < currentIdx) s.classList.add("past");
+        else if (i > currentIdx) s.classList.add("future");
+        else s.classList.add("active");
+      });
+
+      const frags = mainSlides[currentIdx].querySelectorAll(".fragment");
+      frags.forEach(f => f.classList.toggle("visible", !!revealAllFrags));
+
+      document.getElementById("pageNum").textContent = `${currentIdx + 1} / ${mainSlides.length}`;
+      document.getElementById("progressFill").style.width = `${((currentIdx + 1) / mainSlides.length) * 100}%`;
+      if (location.hash !== `#${currentIdx + 1}`) {
+        history.replaceState(null, "", `#${currentIdx + 1}`);
+      }
+      updateNotesBox();
+      onEnterSlide(currentIdx);
+    }
+
+    function nextStep() {
+      if (showingHelp) { goTo(currentIdx); return; }
+      const hiddenFrags = mainSlides[currentIdx].querySelectorAll(".fragment:not(.visible)");
+      if (hiddenFrags.length > 0) {
+        hiddenFrags[0].classList.add("visible");
+      } else if (currentIdx < mainSlides.length - 1) {
+        goTo(currentIdx + 1, false);
+      }
+    }
+
+    function prevStep() {
+      if (showingHelp) { goTo(currentIdx); return; }
+      const shownFrags = mainSlides[currentIdx].querySelectorAll(".fragment.visible");
+      if (shownFrags.length > 0) {
+        shownFrags[shownFrags.length - 1].classList.remove("visible");
+      } else if (currentIdx > 0) {
+        goTo(currentIdx - 1, true);
+      }
+    }
+
+    function toggleHelp() {
+      if (!helpSlide) return;
+      showingHelp = !showingHelp;
+      if (showingHelp) {
+        stopAllSlideAnims();
+        mainSlides.forEach(s => s.classList.remove("active"));
+        helpSlide.classList.add("active");
+        document.getElementById("pageNum").textContent = "HƯỚNG DẪN";
+      } else {
+        goTo(currentIdx);
+      }
+    }
+
+    function toggleOverview() {
+      const modal = document.getElementById("overviewModal");
+      const open = !modal.classList.contains("open");
+      if (open) {
+        document.getElementById("overviewGrid").innerHTML = mainSlides.map((s, i) => `
+          <div class="ov-card ${i === currentIdx ? "current" : ""}" data-ov-idx="${i}">
+            <div class="ov-num">SLIDE ${i + 1} / ${mainSlides.length}</div>
+            <div class="ov-title">${s.dataset.title || "Slide " + (i + 1)}</div>
+          </div>`).join("");
+      }
+      modal.classList.toggle("open", open);
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen && document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    // Overview click
+    document.getElementById("overviewGrid").addEventListener("click", e => {
+      const card = e.target.closest("[data-ov-idx]");
+      if (card) {
+        document.getElementById("overviewModal").classList.remove("open");
+        goTo(Number(card.dataset.ovIdx), false);
+      }
+    });
+    document.getElementById("btnCloseOverview").addEventListener("click", () => document.getElementById("overviewModal").classList.remove("open"));
+    document.getElementById("btnToggleOverview").addEventListener("click", e => { e.stopPropagation(); toggleOverview(); });
+    document.getElementById("btnToggleNotes").addEventListener("click", e => { e.stopPropagation(); document.getElementById("notesBox").classList.toggle("open"); });
+    document.getElementById("btnToggleTheme").addEventListener("click", e => { e.stopPropagation(); toggleTheme(); });
+    document.getElementById("btnToggleFull").addEventListener("click", e => { e.stopPropagation(); toggleFullscreen(); });
+    document.getElementById("btnToggleHelp").addEventListener("click", e => { e.stopPropagation(); toggleHelp(); });
+    document.getElementById("btnCloseHelp").addEventListener("click", e => { e.stopPropagation(); goTo(currentIdx); });
+
+    // Keyboard shortcuts
+    document.addEventListener("keydown", e => {
+      if (editMode && e.target.isContentEditable) {
+        if (e.key === "Escape") toggleEditMode();
+        return;
+      }
+      if (document.getElementById("overviewModal").classList.contains("open")) {
+        if (e.key === "Escape" || e.key.toLowerCase() === "o") toggleOverview();
+        return;
+      }
+      if (document.getElementById("photoModal").classList.contains("open")) {
+        if (e.key === "Escape") document.getElementById("photoModal").classList.remove("open");
+        return;
+      }
+
+      switch (e.key) {
+        case "ArrowRight": case " ": case "PageDown": e.preventDefault(); nextStep(); break;
+        case "ArrowLeft": case "PageUp": e.preventDefault(); prevStep(); break;
+        case "Home": e.preventDefault(); goTo(0, false); break;
+        case "End": e.preventDefault(); goTo(mainSlides.length - 1, true); break;
+        case "f": case "F": e.preventDefault(); toggleFullscreen(); break;
+        case "o": case "O": e.preventDefault(); toggleOverview(); break;
+        case "n": case "N": e.preventDefault(); document.getElementById("notesBox").classList.toggle("open"); break;
+        case "t": case "T": e.preventDefault(); toggleTheme(); break;
+        case "e": case "E": e.preventDefault(); toggleEditMode(); break;
+        case "h": case "H": e.preventDefault(); toggleHelp(); break;
+        case "Escape": if (showingHelp) goTo(currentIdx); break;
+      }
+    });
+
+    // Click left/right half to navigate (ignore interactive elements)
+    stage.addEventListener("click", e => {
+      if (editMode) return;
+      if (document.getElementById("overviewModal").classList.contains("open")) return;
+      if (document.getElementById("photoModal").classList.contains("open")) return;
+      if (e.target.closest("button, input, textarea, select, a, figure.photo, [contenteditable='true'], #cornerTools, #notesBox")) return;
+      const rect = stage.getBoundingClientRect();
+      const relX = (e.clientX - rect.left) / rect.width;
+      if (relX < 0.35) prevStep();
+      else nextStep();
+    });
+
+    // Touch swipe for mobile/tablet
+    let touchStartX = null;
+    stage.addEventListener("touchstart", e => { touchStartX = e.changedTouches[0].clientX; }, { passive: true });
+    stage.addEventListener("touchend", e => {
+      if (touchStartX === null) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      touchStartX = null;
+      if (Math.abs(dx) > 55) { if (dx < 0) nextStep(); else prevStep(); }
+    }, { passive: true });
+
+    // Hash change
+    window.addEventListener("hashchange", () => {
+      const m = location.hash.match(/^#(\d+)$/);
+      if (m) goTo(Number(m[1]) - 1, false);
+    });
+
+    // Fade keyHint after 4s
+    setTimeout(() => document.getElementById("keyHint").classList.add("faded"), 4000);
+
+    // Init
+    applyTheme();
+    loadAllPhotos();
+    if (location.search.includes("help")) {
+      goTo(0, false);
+      toggleHelp();
+    } else {
+      const m = location.hash.match(/^#(\d+)$/);
+      goTo(m ? Number(m[1]) - 1 : 0, false);
+    }
+  })();
+  </script>
+</body>
+</html>
